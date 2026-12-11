@@ -31,3 +31,15 @@ val TextPrimaryDark = Color(0xFFFFFFFF)
 val TextSecondaryDark = Color(0xFF8C9BA5)
 val TextPrimaryLight = Color(0xFF141414)
 val TextSecondaryLight = Color(0xFF6B7280)
+
+// Theme-aware status accents.
+// The base accents above are tuned for dark surfaces: on a light surface they drop to
+// ~1.7-3.3:1 contrast, which is unreadable for 11-12sp badge text. These variants keep
+// every status text at >= 4.5:1 on its own 16-18% tinted background.
+val GreenAccentLight = Color(0xFF146C2E)
+val AmberAccentLight = Color(0xFF874D00)
+val RedAccentLight = Color(0xFFB42318)
+val BlueAccentLight = Color(0xFF0958D9)
+
+val RedAccentDark = Color(0xFFFF7875)
+val BlueAccentDark = Color(0xFF69B1FF)

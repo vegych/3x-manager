@@ -42,6 +42,7 @@ interface Strings {
     val panelPasswordField: String
     val panelApiKeyField: String
     val panelApiKeyHint: String
+    val panelApiKeyNote: String
 
     val portForwardHeader: String
     val portForwardSub: String
@@ -186,8 +187,8 @@ interface Strings {
     val openTabsCount: (Int) -> String
     val closeTabTooltip: String
     val closeAllTabs: String
+    val closeButton: String
     val allServersMenu: String
-    val currentActiveBadge: String
     val noOpenTabs: String
     val openTabsDrawerTooltip: String
 
@@ -241,8 +242,9 @@ object RussianStrings : Strings {
     override val actionPaste = "Вставить"
     override val panelUsernameField = "Логин от панели"
     override val panelPasswordField = "Пароль от панели"
-    override val panelApiKeyField = "API-ключ панели 3x-ui (опционально)"
-    override val panelApiKeyHint = "Приоритет перед логином/паролем..."
+    override val panelApiKeyField = "API-токен панели 3x-ui (опционально)"
+    override val panelApiKeyHint = "Для REST API (статус, инбаунды)"
+    override val panelApiKeyNote = "API-токен используется для REST API (виджеты, мониторинг). Для автоматического входа в веб-панель (браузер) требуются логин и пароль."
 
     override val portForwardHeader = "Сервер для проброса портов"
     override val portForwardSub = "Укажите промежуточный SSH-сервер (Intermediate host):"
@@ -339,7 +341,7 @@ object RussianStrings : Strings {
     override val policyPanelExitTitle = "Закрывать при выходе из панели"
     override val policyPanelExitDesc = "Туннель выключается при возврате к списку серверов"
     override val policyAppCloseTitle = "Закрывать при выходе из приложения"
-    override val policyAppCloseDesc = "Туннель не обрывается при переходе между панелями"
+    override val policyAppCloseDesc = "Туннель закрывается только при выходе из приложения — сворачивание его не обрывает"
     override val policyNeverTitle = "Не закрывать (держать в фоне)"
     override val policyNeverDesc = "Туннель работает постоянно до ручного отключения"
 
@@ -389,8 +391,8 @@ object RussianStrings : Strings {
     override val openTabsCount: (Int) -> String = { count -> "Открыто вкладок: $count" }
     override val closeTabTooltip = "Закрыть вкладку"
     override val closeAllTabs = "Закрыть все"
+    override val closeButton = "Закрыть"
     override val allServersMenu = "Главное меню (Все сервера)"
-    override val currentActiveBadge = "Активна"
     override val noOpenTabs = "Нет открытых серверов"
     override val openTabsDrawerTooltip = "Открытые серверы"
 
@@ -436,8 +438,9 @@ object EnglishStrings : Strings {
     override val actionPaste = "Paste"
     override val panelUsernameField = "Panel Username"
     override val panelPasswordField = "Panel Password"
-    override val panelApiKeyField = "3x-ui Panel API Key (optional)"
-    override val panelApiKeyHint = "Takes priority over username/password..."
+    override val panelApiKeyField = "3x-ui Panel API Token (optional)"
+    override val panelApiKeyHint = "For REST API (status, inbounds)"
+    override val panelApiKeyNote = "API token is used for REST API (widgets, monitoring). Login and password are required for the web panel."
 
     override val portForwardHeader = "Port Forwarding Server"
     override val portForwardSub = "Specify intermediate SSH server (Intermediate host):"
@@ -534,7 +537,7 @@ object EnglishStrings : Strings {
     override val policyPanelExitTitle = "Close when leaving panel"
     override val policyPanelExitDesc = "Tunnel stops when returning to server list"
     override val policyAppCloseTitle = "Close when exiting app"
-    override val policyAppCloseDesc = "Tunnel stays active when switching panels"
+    override val policyAppCloseDesc = "Tunnel closes only when you exit the app — minimizing keeps it alive"
     override val policyNeverTitle = "Keep running in background"
     override val policyNeverDesc = "Tunnel runs continuously until manually stopped"
 
@@ -584,8 +587,8 @@ object EnglishStrings : Strings {
     override val openTabsCount: (Int) -> String = { count -> "Open tabs: $count" }
     override val closeTabTooltip = "Close tab"
     override val closeAllTabs = "Close all"
+    override val closeButton = "Close"
     override val allServersMenu = "Main Menu (All Servers)"
-    override val currentActiveBadge = "Active"
     override val noOpenTabs = "No open servers"
     override val openTabsDrawerTooltip = "Open servers"
 

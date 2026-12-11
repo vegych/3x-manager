@@ -17,6 +17,7 @@ import com.example.service.TunnelService
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.Strings
 import com.example.ui.i18n.getAppStrings
+import com.example.util.BillingReminderScheduler
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -129,8 +130,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setBillingNotificationsEnabled(enabled: Boolean, context: Context? = null) {
         _billingNotificationsEnabled.value = enabled
         prefs.edit().putBoolean("billing_notifications_enabled", enabled).apply()
-        if (enabled && context != null) {
-            checkAndTriggerBillingNotifications(context)
+
+        val appContext = context ?: getApplication<Application>()
+        if (enabled) {
+            // Keep checking in the background even when the app is closed.
+            BillingReminderScheduler.schedule(appContext)
+            if (context != null) {
+                checkAndTriggerBillingNotifications(context)
+            }
+        } else {
+            BillingReminderScheduler.cancel(appContext)
+        }
+    }
+
+    /** Called on app start so existing users get the background schedule after an update. */
+    fun syncBillingReminderSchedule() {
+        val app = getApplication<Application>()
+        if (_billingNotificationsEnabled.value) {
+            BillingReminderScheduler.schedule(app)
+        } else {
+            BillingReminderScheduler.cancel(app)
         }
     }
 
@@ -215,7 +234,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onAppClose(context: Context) {
         if (_closePolicy.value != TunnelClosePolicy.NEVER) {
-            stopTunnel(context)
+            // The user is really leaving the app: close every active tunnel, not only
+            // the currently selected one (several panels can be open in tabs).
+            stopAllTunnels(context)
         }
     }
 

@@ -7,9 +7,11 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
@@ -48,6 +50,7 @@ class TunnelService : Service() {
 
     private val binder = LocalBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var wakeLock: PowerManager.WakeLock? = null
 
     inner class LocalBinder : Binder() {
         fun getService(): TunnelService = this@TunnelService
@@ -81,26 +84,10 @@ class TunnelService : Service() {
             return START_NOT_STICKY
         }
 
-        // Must call startForeground immediately on Android 8+ then clear notification
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    buildNotification("3X-UI Туннель", "Работа..."),
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                )
-            } else {
-                startForeground(
-                    NOTIFICATION_ID,
-                    buildNotification("3X-UI Туннель", "Работа...")
-                )
-            }
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.cancel(NOTIFICATION_ID)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to start foreground notification", e)
-        }
+        // Keep the service in the foreground for as long as a tunnel exists. If we drop the
+        // foreground state here, Android treats the service as a plain background service and
+        // stops it a couple of minutes after the app is minimized, killing the SSH session.
+        startForegroundSafely()
 
         val config = extractConfigFromIntent(intent)
         if (config != null) {
@@ -186,6 +173,7 @@ class TunnelService : Service() {
                         activeStatesMap[config.id] = true
                         _tunnelState.value = activeState
 
+                        acquireWakeLock()
                         val runningCount = activeTunnels.values.count { it.isRunning }
                         updateNotification("3X-UI Туннели", "Активно туннелей в фоне: $runningCount")
                         Log.i(TAG, "SSH Tunnel #${config.id} connected successfully on port $boundPort")
@@ -220,6 +208,7 @@ class TunnelService : Service() {
                         activeTunnels[config.id] = activeState
                         activeStatesMap[config.id] = true
                         _tunnelState.value = activeState
+                        acquireWakeLock()
                         updateNotification("TCP Реле активно", "Порт: ${config.localPort}")
                     } else {
                         val errorMsg = result.exceptionOrNull()?.message ?: "Ошибка привязки порта"
@@ -258,6 +247,7 @@ class TunnelService : Service() {
         if (runningCount > 0) {
             updateNotification("3X-UI Туннели", "Активно туннелей в фоне: $runningCount")
         } else {
+            releaseWakeLock()
             try {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -265,6 +255,72 @@ class TunnelService : Service() {
             } catch (_: Exception) {}
             stopSelf()
         }
+    }
+
+    private fun startForegroundSafely() {
+        val notification = buildNotification("3X-UI Туннель", "Подключение…")
+        // Android 15+ caps dataSync foreground services at 6 hours per 24h, which would
+        // silently drop a long-lived tunnel. specialUse has no such cap, so prefer it
+        // where the platform knows about it and fall back to dataSync on older builds.
+        val types = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> intArrayOf(
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> intArrayOf(
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+            else -> IntArray(0)
+        }
+        if (types.isEmpty()) {
+            try {
+                startForeground(NOTIFICATION_ID, notification)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start foreground notification", e)
+            }
+            return
+        }
+        for ((index, type) in types.withIndex()) {
+            try {
+                startForeground(NOTIFICATION_ID, notification, type)
+                return
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start foreground (type=$type)", e)
+                if (index == types.lastIndex) {
+                    // Last resort: some OEM builds reject explicit types.
+                    try {
+                        startForeground(NOTIFICATION_ID, notification)
+                    } catch (inner: Exception) {
+                        Log.e(TAG, "Failed to start foreground notification", inner)
+                    }
+                }
+            }
+        }
+    }
+
+    @Suppress("WakelockTimeout")
+    private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:ssh-tunnel").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+            Log.i(TAG, "Wake lock acquired")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to acquire wake lock", e)
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            wakeLock?.takeIf { it.isHeld }?.release()
+            Log.i(TAG, "Wake lock released")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to release wake lock", e)
+        }
+        wakeLock = null
     }
 
     private fun stopTunnelInternal(configId: Long? = null) {
@@ -275,9 +331,6 @@ class TunnelService : Service() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            // Delete old channel if it was created with IMPORTANCE_LOW so settings refresh to MIN
-            try { manager.deleteNotificationChannel(CHANNEL_ID) } catch (_: Exception) {}
-
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "3X-UI Проброс портов",
@@ -303,6 +356,16 @@ class TunnelService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val stopIntent = Intent(this, TunnelService::class.java).apply {
+            action = ACTION_STOP_ALL_TUNNELS
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(text)
@@ -312,15 +375,19 @@ class TunnelService : Service() {
             .setSound(null)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Отключить", stopPendingIntent)
             .build()
     }
 
     private fun updateNotification(title: String, text: String) {
         try {
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            // Update in place: this notification belongs to the running foreground service.
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.cancel(NOTIFICATION_ID)
-        } catch (_: Exception) {}
+            manager.notify(NOTIFICATION_ID, buildNotification(title, text))
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to update notification", e)
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -337,6 +404,7 @@ class TunnelService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         stopTunnelInternal(null)
+        releaseWakeLock()
         serviceScope.cancel()
     }
 

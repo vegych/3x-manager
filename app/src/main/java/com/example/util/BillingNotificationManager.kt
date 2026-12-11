@@ -1,16 +1,22 @@
 package com.example.util
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.billing.BillingManager
 import com.example.data.db.ServerEntity
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object BillingNotificationManager {
     const val CHANNEL_ID = "billing_reminders"
@@ -37,9 +43,17 @@ object BillingNotificationManager {
         thresholdDays: Set<Int>
     ) {
         if (!enabled || servers.isEmpty()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         createNotificationChannel(context)
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
         servers.forEach { server ->
             val status = BillingManager.calculateStatus(server)
@@ -47,6 +61,10 @@ object BillingNotificationManager {
 
             // Trigger notification strictly if daysLeft matches one of thresholdDays configured by user (e.g. 7, 3, 1)
             if (thresholdDays.contains(daysLeft)) {
+                // The background worker can run twice on the same day; alert only once per threshold.
+                val guardKey = "billing_notified_${server.id}_$daysLeft"
+                if (prefs.getString(guardKey, null) == todayKey) return@forEach
+
                 val notifId = (server.id * 1000 + daysLeft).toInt()
 
                 val title = if (daysLeft == 1) {
@@ -78,12 +96,14 @@ object BillingNotificationManager {
                     .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setDefaults(NotificationCompat.DEFAULT_ALL)
+                    .setOnlyAlertOnce(true)
                     .setAutoCancel(true)
                     .setContentIntent(pendingIntent)
                     .build()
 
                 try {
                     notificationManager.notify(notifId, notif)
+                    prefs.edit().putString(guardKey, todayKey).apply()
                 } catch (e: SecurityException) {
                     // Permission not granted
                 }

@@ -16,8 +16,8 @@ android {
     applicationId = "com.threex.manager"
     minSdk = 24
     targetSdk = 36
-    val vCode = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: 29
-    val vName = (project.findProperty("versionName") as? String) ?: "1.2.5"
+    val vCode = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: 58
+    val vName = (project.findProperty("versionName") as? String) ?: "1.2.7"
     versionCode = vCode
     versionName = vName
 
@@ -102,6 +102,7 @@ dependencies {
   implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
+  implementation(libs.androidx.work.runtime.ktx)
   implementation(libs.jsch)
   implementation(libs.bcprov.jdk18on)
   implementation(libs.bcpkix.jdk18on)

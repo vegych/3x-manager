@@ -21,14 +21,15 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
+
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -56,7 +57,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,10 +64,9 @@ import androidx.compose.ui.unit.sp
 import com.example.data.db.ServerEntity
 import com.example.service.ActiveTunnelState
 import com.example.ui.i18n.Strings
+import com.example.ui.theme.AppAccents
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.MintSecondary
-import com.example.ui.theme.RedAccent
-import com.example.ui.viewmodel.MainViewModel
 
 @Composable
 fun RightTabsDrawer(
@@ -90,6 +89,9 @@ fun RightTabsDrawer(
     BackHandler(enabled = isOpen) {
         onCloseDrawer()
     }
+
+    val accentRed = AppAccents.red
+    val accentGreen = AppAccents.green
 
     val statusBarsTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val systemBarsTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
@@ -135,18 +137,18 @@ fun RightTabsDrawer(
             )
         }
 
-        // Right-Side Sliding Panel: Slides in and out strictly from the RIGHT edge
-        // Crucial fix: Apply statusBarsPadding and navigationBarsPadding directly to the Surface container
-        // with an additional safety margin and rounded corners on all sides (card-like drawer) so it NEVER
-        // renders underneath the transparent status bar icons (clock, battery, Wi-Fi).
+        // Right-Side Sliding Panel: slides in from the right edge. Insets are applied to the
+        // animated container, so the card never renders under the clock/battery/cutout.
         AnimatedVisibility(
             visible = isOpen,
             enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
             exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .statusBarsPadding()
-                .navigationBarsPadding()
+                // safeDrawing covers status bar, navigation bar, display cutouts and the
+                // keyboard; statusBarsPadding alone missed landscape notches and let the
+                // header run under the clock on some devices.
+                .safeDrawingPadding()
                 .padding(top = 8.dp, bottom = 8.dp, end = 6.dp)
         ) {
             Surface(
@@ -204,13 +206,10 @@ fun RightTabsDrawer(
                             }
                         }
 
-                        IconButton(
-                            onClick = onCloseDrawer,
-                            modifier = Modifier.size(32.dp)
-                        ) {
+                        IconButton(onClick = onCloseDrawer) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Close",
+                                contentDescription = strings.closeButton,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -223,7 +222,9 @@ fun RightTabsDrawer(
                         onClick = onGoToHome,
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -276,7 +277,7 @@ fun RightTabsDrawer(
                                 val isCurrent = selectedServer?.id == server.id
                                 val isServerTunnelRunning = com.example.service.TunnelService.isTunnelRunning(server.id) ||
                                         (tunnelState.isRunning && (tunnelState.configId == server.id || tunnelState.localPort == server.localPort))
-                                val displayHost = MainViewModel.maskIp(server.host, maskIp)
+                                val isTunnelActive = server.useTunnel && isServerTunnelRunning
 
                                 Card(
                                     shape = RoundedCornerShape(12.dp),
@@ -300,7 +301,7 @@ fun RightTabsDrawer(
                                                 .size(8.dp)
                                                 .clip(CircleShape)
                                                 .background(
-                                                    if (isServerTunnelRunning) MintSecondary
+                                                    if (isTunnelActive) MintSecondary
                                                     else if (isCurrent) CyanPrimary
                                                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                                                 )
@@ -309,58 +310,41 @@ fun RightTabsDrawer(
                                         Spacer(modifier = Modifier.width(10.dp))
 
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text(
-                                                    text = server.name,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f, fill = false)
-                                                )
-                                                if (isCurrent) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(4.dp),
-                                                        color = CyanPrimary.copy(alpha = 0.2f)
-                                                    ) {
-                                                        Text(
-                                                            text = strings.currentActiveBadge,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = CyanPrimary,
-                                                            fontSize = 9.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-
-                                            Spacer(modifier = Modifier.height(2.dp))
-
+                                            // No "active" badge: an open tab is the current one by definition.
+                                            // The second line shows the tunnel state for forwarded servers,
+                                            // and the panel address for direct connections.
                                             Text(
-                                                text = "$displayHost:${server.port}",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                fontSize = 11.sp,
+                                                text = server.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.fillMaxWidth()
                                             )
+
+                                            // Only the server name and, for forwarded servers,
+                                            // the tunnel state. No IP/port in the drawer.
+                                            if (isTunnelActive) {
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Text(
+                                                    text = strings.tunnelOnBadge,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = accentGreen,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
 
                                         // Close this specific tab button
-                                        IconButton(
-                                            onClick = { onCloseTab(server) },
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
+                                        IconButton(onClick = { onCloseTab(server) }) {
                                             Icon(
                                                 imageVector = Icons.Default.Close,
                                                 contentDescription = strings.closeTabTooltip,
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(16.dp)
+                                                modifier = Modifier.size(18.dp)
                                             )
                                         }
                                     }
@@ -379,9 +363,9 @@ fun RightTabsDrawer(
                             onClick = onCloseAllTabs,
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = RedAccent
+                                contentColor = accentRed
                             ),
-                            border = BorderStroke(1.dp, RedAccent.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, accentRed.copy(alpha = 0.5f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(

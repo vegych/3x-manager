@@ -55,6 +55,9 @@ class MainActivity : ComponentActivity() {
         val serviceIntent = Intent(this, TunnelService::class.java)
         bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE)
 
+        // Ensure the periodic billing reminders are registered (they run while the app is closed).
+        viewModel.syncBillingReminderSchedule()
+
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             MyApplicationTheme(themeMode = themeMode) {

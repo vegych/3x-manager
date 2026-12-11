@@ -112,6 +112,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -128,6 +129,7 @@ import com.example.ui.i18n.Strings
 import com.example.ui.screens.ServersScreen
 import com.example.ui.screens.WebPanelScreen
 import com.example.ui.theme.AmberAccent
+import com.example.ui.theme.AppAccents
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.MintSecondary
 import com.example.ui.theme.RedAccent
@@ -178,6 +180,11 @@ fun MainAppScreen(
     val downloadProgress by viewModel.downloadProgress.collectAsStateWithLifecycle()
     val apiAutoRefreshEnabled by viewModel.apiAutoRefreshEnabled.collectAsStateWithLifecycle()
     val apiAutoRefreshIntervalHours by viewModel.apiAutoRefreshIntervalHours.collectAsStateWithLifecycle()
+
+    // Theme-aware accents keep status chips readable in the light theme too.
+    val accentRed = AppAccents.red
+    val accentAmber = AppAccents.amber
+    val accentBlue = AppAccents.blue
 
     LaunchedEffect(selectedServer, openedServers) {
         if (selectedServer == null || openedServers.isEmpty()) {
@@ -235,8 +242,8 @@ fun MainAppScreen(
                                 Surface(
                                     onClick = { viewModel.stopAllTunnels(context) },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = RedAccent.copy(alpha = 0.15f),
-                                    border = BorderStroke(1.dp, RedAccent.copy(alpha = 0.45f)),
+                                    color = accentRed.copy(alpha = 0.15f),
+                                    border = BorderStroke(1.dp, accentRed.copy(alpha = 0.45f)),
                                     modifier = Modifier.padding(end = 4.dp)
                                 ) {
                                     Row(
@@ -253,16 +260,16 @@ fun MainAppScreen(
                                         Icon(
                                             imageVector = Icons.Default.PowerSettingsNew,
                                             contentDescription = strings.disconnectButton,
-                                            tint = RedAccent,
-                                            modifier = Modifier.size(13.dp)
+                                            tint = accentRed,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = strings.stopShort,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = RedAccent,
-                                            fontSize = 11.sp
+                                            color = accentRed,
+                                            fontSize = 12.sp
                                         )
                                     }
                                 }
@@ -273,8 +280,8 @@ fun MainAppScreen(
                                 Surface(
                                     onClick = { showPanelUpdateDialog = true },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = AmberAccent.copy(alpha = 0.18f),
-                                    border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.65f)),
+                                    color = accentAmber.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, accentAmber.copy(alpha = 0.65f)),
                                     modifier = Modifier.padding(end = 4.dp)
                                 ) {
                                     Row(
@@ -284,16 +291,16 @@ fun MainAppScreen(
                                         Icon(
                                             imageVector = Icons.Default.Dns,
                                             contentDescription = null,
-                                            tint = AmberAccent,
-                                            modifier = Modifier.size(13.dp)
+                                            tint = accentAmber,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = strings.panelUpdateBadge(panelUpdateInfo?.latestVersion ?: ""),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = AmberAccent,
-                                            fontSize = 11.sp
+                                            color = accentAmber,
+                                            fontSize = 12.sp
                                         )
                                     }
                                 }
@@ -304,8 +311,8 @@ fun MainAppScreen(
                                 Surface(
                                     onClick = { showUpdateDialog = true },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = CyanPrimary.copy(alpha = 0.18f),
-                                    border = BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.65f)),
+                                    color = accentBlue.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, accentBlue.copy(alpha = 0.65f)),
                                     modifier = Modifier.padding(end = 4.dp)
                                 ) {
                                     Row(
@@ -315,7 +322,7 @@ fun MainAppScreen(
                                         Icon(
                                             imageVector = Icons.Default.CloudDownload,
                                             contentDescription = null,
-                                            tint = CyanPrimary,
+                                            tint = accentBlue,
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -323,8 +330,8 @@ fun MainAppScreen(
                                             text = updateInfo?.latestVersion ?: "",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = CyanPrimary,
-                                            fontSize = 11.sp
+                                            color = accentBlue,
+                                            fontSize = 12.sp
                                         )
                                     }
                                 }
@@ -958,6 +965,9 @@ fun SettingsDialog(
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Общие, 1 = Бэкап
     var policyExpanded by remember { mutableStateOf(false) }
+    // Fixed 370dp used to clip the dialog on small/landscape screens and with large fonts.
+    val settingsBodyMaxHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.55f)
+        .coerceIn(160.dp, 520.dp)
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -1037,13 +1047,10 @@ fun SettingsDialog(
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(strings.settingsTitle, fontWeight = FontWeight.Bold)
                 }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(32.dp)
-                ) {
+                IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
+                        contentDescription = strings.closeButton,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
@@ -1083,7 +1090,7 @@ fun SettingsDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(370.dp)
+                        .heightIn(max = settingsBodyMaxHeight)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {

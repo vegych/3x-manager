@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Login
@@ -91,6 +92,7 @@ import com.example.ui.components.TermiusBadgeL
 import com.example.ui.i18n.RussianStrings
 import com.example.ui.i18n.Strings
 import com.example.ui.theme.AmberAccent
+import com.example.ui.theme.AppAccents
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.MintSecondary
 import com.example.ui.theme.RedAccent
@@ -117,6 +119,7 @@ fun ServersScreen(
     var showDialog by remember { mutableStateOf(false) }
     var editingServer by remember { mutableStateOf<ServerEntity?>(null) }
     var serverToDelete by remember { mutableStateOf<ServerEntity?>(null) }
+    val selectedAccent = AppAccents.blue
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -153,15 +156,15 @@ fun ServersScreen(
                             Surface(
                                 onClick = { onSortModeChange(mode) },
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) CyanPrimary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, CyanPrimary) else null
+                                color = if (isSelected) selectedAccent.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, selectedAccent) else null
                             ) {
                                 Text(
                                     text = modeTitle,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) CyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    color = if (isSelected) selectedAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
                                 )
                             }
                         }
@@ -321,6 +324,11 @@ fun ServerCardSimple(
         BillingManager.calculateStatus(server)
     }
 
+    val greenAccent = AppAccents.green
+    val amberAccent = AppAccents.amber
+    val redAccent = AppAccents.red
+    val blueAccent = AppAccents.blue
+
     Card(
         onClick = onSelect,
         shape = RoundedCornerShape(14.dp),
@@ -335,8 +343,8 @@ fun ServerCardSimple(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             // Строка 1: Название сервера и иконки действий (Edit / Delete)
             Row(
@@ -363,33 +371,19 @@ fun ServerCardSimple(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (server.useTunnel && isTunnelActive) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MintSecondary.copy(alpha = 0.18f)
-                        ) {
-                            Text(
-                                text = strings.tunnelOnBadge,
-                                color = MintSecondary,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
-                    IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Edit, contentDescription = strings.actionEdit, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+                    // Compact action buttons keep the old card height while staying
+                    // comfortably larger than the previous 28dp targets.
+                    IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Edit, contentDescription = strings.actionEdit, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
                     }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Delete, contentDescription = strings.actionDelete, tint = RedAccent, modifier = Modifier.size(15.dp))
+                    IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Delete, contentDescription = strings.actionDelete, tint = redAccent, modifier = Modifier.size(17.dp))
                     }
                 }
             }
@@ -412,16 +406,34 @@ fun ServerCardSimple(
                         .padding(end = 8.dp)
                 )
 
+                // The tunnel badge lives on the secondary row: on the title row it squeezed
+                // long server names into an ellipsis on 360-390dp screens.
+                if (server.useTunnel && isTunnelActive) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = greenAccent.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = strings.tunnelOnBadge,
+                            color = greenAccent,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+
                 if (billingStatus.type != BillingType.NONE && billingStatus.badgeText.isNotBlank()) {
                     val badgeBg = when {
-                        billingStatus.isExpired -> RedAccent.copy(alpha = 0.16f)
-                        billingStatus.isUrgent -> AmberAccent.copy(alpha = 0.20f)
-                        else -> CyanPrimary.copy(alpha = 0.14f)
+                        billingStatus.isExpired -> redAccent.copy(alpha = 0.16f)
+                        billingStatus.isUrgent -> amberAccent.copy(alpha = 0.20f)
+                        else -> blueAccent.copy(alpha = 0.14f)
                     }
                     val badgeColor = when {
-                        billingStatus.isExpired -> RedAccent
-                        billingStatus.isUrgent -> AmberAccent
-                        else -> CyanPrimary
+                        billingStatus.isExpired -> redAccent
+                        billingStatus.isUrgent -> amberAccent
+                        else -> blueAccent
                     }
                     val isApi = billingStatus.type == BillingType.TIMEWEB_CLOUD ||
                             billingStatus.type == BillingType.SELECTEL ||
@@ -453,9 +465,8 @@ fun ServerCardSimple(
                                 Text(
                                     text = billingStatus.badgeText,
                                     color = badgeColor,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 if (isApi) {
                                     Spacer(modifier = Modifier.width(3.dp))
@@ -486,9 +497,8 @@ fun ServerCardSimple(
                                 Text(
                                     text = extendLabel,
                                     color = Color.Black,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                                 )
                             }
@@ -734,13 +744,20 @@ fun ServerEditDialogClean(
                     )
                 }
 
-                // Строка 4.5: API-ключ от панели 3x-ui (опционально, имеет приоритет над логином/паролем)
+                // Строка 4.5: API-токен от панели 3x-ui (для REST API и мониторинга)
                 item {
                     OutlinedTextField(
                         value = panelApiKey,
                         onValueChange = { panelApiKey = it },
                         label = { Text(strings.panelApiKeyField) },
                         placeholder = { Text(strings.panelApiKeyHint) },
+                        supportingText = {
+                            Text(
+                                text = strings.panelApiKeyNote,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         visualTransformation = if (isApiKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -756,6 +773,37 @@ fun ServerEditDialogClean(
                             .fillMaxWidth()
                             .testTag("panel_api_key_input")
                     )
+                }
+
+                if (panelApiKey.isNotBlank() && panelUsername.isBlank()) {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(10.dp),
+                            colors = CardDefaults.cardColors(containerColor = AmberAccent.copy(alpha = 0.12f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, AmberAccent.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = AmberAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Для входа в веб-панель (браузер) 3x-ui обязательно нужны логин и пароль. API-токен не заменяет форму веб-входа.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Строка 5: ЕСЛИ ссылка содержит localhost -> показывает строки для добавления сервера для проброса портов
