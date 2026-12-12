@@ -322,7 +322,7 @@ fun ServerCardSimple(
         displayHost
     }
 
-    val billingStatus = remember(server) {
+    val billingStatus = remember(server, strings) {
         BillingManager.calculateStatus(server)
     }
 
@@ -1284,8 +1284,8 @@ fun ServerEditDialogClean(
                                             )
                                         }
                                         val nextDue = remember(tempServer) { BillingManager.getNextDueDate(tempServer) }
-                                        val nextDueStr = remember(nextDue) { nextDue.format(BillingManager.fullDateFormat) }
-                                        val tempStatus = remember(tempServer) { BillingManager.calculateStatus(tempServer) }
+                                        val nextDueStr = remember(nextDue, strings) { nextDue.format(BillingManager.fullDateFormat) }
+                                        val tempStatus = remember(tempServer, strings) { BillingManager.calculateStatus(tempServer) }
 
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
@@ -1407,8 +1407,8 @@ fun ServerEditDialogClean(
                                             )
                                         }
                                         val nextDueInterval = remember(tempIntervalServer) { BillingManager.getNextDueDate(tempIntervalServer) }
-                                        val nextDueIntervalStr = remember(nextDueInterval) { nextDueInterval.format(BillingManager.fullDateFormat) }
-                                        val tempIntervalStatus = remember(tempIntervalServer) { BillingManager.calculateStatus(tempIntervalServer) }
+                                        val nextDueIntervalStr = remember(nextDueInterval, strings) { nextDueInterval.format(BillingManager.fullDateFormat) }
+                                        val tempIntervalStatus = remember(tempIntervalServer, strings) { BillingManager.calculateStatus(tempIntervalServer) }
 
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),

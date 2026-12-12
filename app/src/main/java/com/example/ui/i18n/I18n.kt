@@ -3,9 +3,13 @@ package com.example.ui.i18n
 import java.util.Locale
 
 enum class AppLanguage(val code: String, val title: String) {
-    SYSTEM("system", "По умолчанию / System"),
+    SYSTEM("system", "Auto"),
     RU("ru", "Русский"),
-    EN("en", "English")
+    EN("en", "English"),
+    ES("es", "Español"),
+    FR("fr", "Français"),
+    DE("de", "Deutsch"),
+    ZH("zh", "简体中文")
 }
 
 interface Strings {
@@ -670,12 +674,20 @@ fun getAppStrings(language: AppLanguage): Strings {
     return when (language) {
         AppLanguage.RU -> RussianStrings
         AppLanguage.EN -> EnglishStrings
+        AppLanguage.ES -> SpanishStrings
+        AppLanguage.FR -> FrenchStrings
+        AppLanguage.DE -> GermanStrings
+        AppLanguage.ZH -> ChineseStrings
         AppLanguage.SYSTEM -> {
             val systemLang = Locale.getDefault().language.lowercase()
-            if (systemLang.startsWith("ru") || systemLang.startsWith("be") || systemLang.startsWith("uk") || systemLang.startsWith("kk")) {
-                RussianStrings
-            } else {
-                EnglishStrings
+            when {
+                systemLang.startsWith("ru") || systemLang.startsWith("be") ||
+                    systemLang.startsWith("uk") || systemLang.startsWith("kk") -> RussianStrings
+                systemLang.startsWith("es") -> SpanishStrings
+                systemLang.startsWith("fr") -> FrenchStrings
+                systemLang.startsWith("de") -> GermanStrings
+                systemLang.startsWith("zh") -> ChineseStrings
+                else -> EnglishStrings
             }
         }
     }

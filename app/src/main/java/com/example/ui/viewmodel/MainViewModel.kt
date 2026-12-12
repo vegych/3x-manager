@@ -65,6 +65,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAppLanguage(lang: AppLanguage) {
         _appLanguage.value = lang
         _strings.value = getAppStrings(lang)
+        com.example.data.billing.BillingManager.setAppLocale(lang.code)
         prefs.edit().putString("app_language", lang.name).apply()
     }
 
@@ -440,6 +441,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val downloadProgress: StateFlow<Float?> = _downloadProgress.asStateFlow()
 
     init {
+        com.example.data.billing.BillingManager.setAppLocale(_appLanguage.value.code)
         com.example.ui.web.ServerWebViewStore.setAutoCloseSponsorAds(_autoCloseSponsorAds.value)
         viewModelScope.launch {
             repository.encryptLegacySecrets()

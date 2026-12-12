@@ -30,9 +30,88 @@ object BillingManager {
         .readTimeout(12, TimeUnit.SECONDS)
         .build()
 
-    private val ruLocale: Locale = Locale.forLanguageTag("ru")
-    val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", ruLocale)
-    val fullDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", ruLocale)
+    private data class BillingWords(
+        val overdue: String,
+        val today: String,
+        val tomorrow: String,
+        val dayShort: String,
+        val payment: String,
+        val period: String
+    )
+
+    @Volatile
+    private var appLocale: Locale = Locale.forLanguageTag("ru")
+
+    @Volatile
+    var dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", appLocale)
+        private set
+
+    @Volatile
+    var fullDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", appLocale)
+        private set
+
+    @Volatile
+    private var words: BillingWords = wordsFor("ru")
+
+    fun setAppLocale(code: String) {
+        val requested = if (code == "system") Locale.getDefault().language else code
+        val lang = if (requested in setOf("ru", "en", "es", "fr", "de", "zh")) requested else "en"
+        appLocale = Locale.forLanguageTag(lang)
+        dateFormat = DateTimeFormatter.ofPattern("d MMM", appLocale)
+        fullDateFormat = DateTimeFormatter.ofPattern("d MMMM yyyy", appLocale)
+        words = wordsFor(lang)
+    }
+
+    private fun wordsFor(lang: String): BillingWords = when (lang) {
+        "ru" -> BillingWords(
+            overdue = "Просрочено!",
+            today = "Оплата сегодня!",
+            tomorrow = "Оплата завтра",
+            dayShort = "дн.",
+            payment = "Оплата",
+            period = "Период"
+        )
+        "es" -> BillingWords(
+            overdue = "¡Vencido!",
+            today = "¡Pago hoy!",
+            tomorrow = "Pago mañana",
+            dayShort = "d",
+            payment = "Pago",
+            period = "Período"
+        )
+        "fr" -> BillingWords(
+            overdue = "En retard !",
+            today = "Paiement aujourd’hui !",
+            tomorrow = "Paiement demain",
+            dayShort = "j",
+            payment = "Paiement",
+            period = "Période"
+        )
+        "de" -> BillingWords(
+            overdue = "Überfällig!",
+            today = "Heute fällig!",
+            tomorrow = "Morgen fällig",
+            dayShort = "T",
+            payment = "Zahlung",
+            period = "Zeitraum"
+        )
+        "zh" -> BillingWords(
+            overdue = "已逾期",
+            today = "今天到期",
+            tomorrow = "明天到期",
+            dayShort = "天",
+            payment = "付款",
+            period = "周期"
+        )
+        else -> BillingWords(
+            overdue = "Overdue!",
+            today = "Due today!",
+            tomorrow = "Due tomorrow",
+            dayShort = "d",
+            payment = "Payment",
+            period = "Period"
+        )
+    }
 
     private fun zone(): ZoneId = ZoneId.systemDefault()
 
@@ -163,7 +242,7 @@ object BillingManager {
                     type = BillingType.MONTHLY_DAY,
                     daysLeft = daysLeft,
                     badgeText = badge,
-                    detailsText = "Оплата $dateStr ($daysLeft дн.)",
+                    detailsText = "${words.payment} $dateStr ($daysLeft ${words.dayShort})",
                     isUrgent = daysLeft in 0..3,
                     isExpired = daysLeft < 0,
                     nextPaymentDateStr = dateStr
@@ -181,7 +260,7 @@ object BillingManager {
                     type = BillingType.INTERVAL_DAYS,
                     daysLeft = daysLeft,
                     badgeText = badge,
-                    detailsText = "Период $interval дн. ➔ $dateStr",
+                    detailsText = "${words.period} $interval ${words.dayShort} ➔ $dateStr",
                     isUrgent = daysLeft in 0..3,
                     isExpired = daysLeft < 0,
                     nextPaymentDateStr = dateStr
@@ -283,11 +362,10 @@ object BillingManager {
 
     private fun formatDaysBadge(daysLeft: Int, dateStr: String): String {
         return when {
-            daysLeft < 0 -> "Просрочено!"
-            daysLeft == 0 -> "Оплата сегодня!"
-            daysLeft == 1 -> "Оплата завтра"
-            daysLeft in 2..4 -> "$dateStr ($daysLeft дня)"
-            else -> "$dateStr ($daysLeft дн.)"
+            daysLeft < 0 -> words.overdue
+            daysLeft == 0 -> words.today
+            daysLeft == 1 -> words.tomorrow
+            else -> "$dateStr ($daysLeft ${words.dayShort})"
         }
     }
 

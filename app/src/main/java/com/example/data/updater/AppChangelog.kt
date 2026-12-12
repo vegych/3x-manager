@@ -24,6 +24,23 @@ data class ChangelogEntry(
 object AppChangelog {
     val history = listOf(
         ChangelogEntry(
+            version = "v1.2.9",
+            date = "Декабрь 2026",
+            releaseType = ReleaseType.IMPROVEMENT,
+            summary = "Добавлены испанский, французский, немецкий и китайский языки интерфейса",
+            categories = listOf(
+                ChangelogCategory(
+                    title = "🌍 Языки",
+                    items = listOf(
+                        "Добавлены испанский, французский, немецкий и китайский (упрощённый) языки",
+                        "Переключатель языка переносит чипы по строкам и вмещает все языки",
+                        "Даты биллинга, подписи и уведомления об оплате локализуются под выбранный язык",
+                        "Системный язык автоматически выбирает RU, EN, ES, FR, DE или ZH"
+                    )
+                )
+            )
+        ),
+        ChangelogEntry(
             version = "v1.2.8",
             date = "Декабрь 2026",
             releaseType = ReleaseType.IMPROVEMENT,
