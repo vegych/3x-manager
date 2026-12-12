@@ -6,8 +6,11 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Calendar
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -27,196 +30,116 @@ object BillingManager {
         .readTimeout(12, TimeUnit.SECONDS)
         .build()
 
-    val dateFormat = SimpleDateFormat("d MMM", Locale("ru"))
-    val fullDateFormat = SimpleDateFormat("d MMMM yyyy", Locale("ru"))
+    private val ruLocale: Locale = Locale.forLanguageTag("ru")
+    val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", ruLocale)
+    val fullDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", ruLocale)
 
-    fun getNextDueDate(server: ServerEntity): Calendar {
-        val today = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
+    private fun zone(): ZoneId = ZoneId.systemDefault()
 
-        val bType = try {
-            BillingType.valueOf(server.billingType)
-        } catch (_: Exception) {
-            BillingType.NONE
-        }
+    private fun billingType(server: ServerEntity): BillingType = try {
+        BillingType.valueOf(server.billingType)
+    } catch (_: Exception) {
+        BillingType.NONE
+    }
+
+    private fun toLocalDate(epochMs: Long): LocalDate =
+        Instant.ofEpochMilli(epochMs).atZone(zone()).toLocalDate()
+
+    fun getNextDueDate(server: ServerEntity): LocalDate {
+        val today = LocalDate.now(zone())
+        val bType = billingType(server)
 
         if (server.billingLastPaidDate > 0L) {
-            if (server.billingLastPaidDate > today.timeInMillis) {
-                return Calendar.getInstance().apply {
-                    timeInMillis = server.billingLastPaidDate
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }
-            }
-
-            val nextBilling = Calendar.getInstance().apply {
-                timeInMillis = server.billingLastPaidDate
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-
-            when (bType) {
+            val lastPaid = toLocalDate(server.billingLastPaidDate)
+            if (lastPaid.isAfter(today)) return lastPaid
+            return when (bType) {
                 BillingType.MONTHLY_DAY -> {
                     val targetDay = server.billingDayOfMonth.coerceIn(1, 31)
-                    nextBilling.set(Calendar.DAY_OF_MONTH, 1)
-                    nextBilling.add(Calendar.MONTH, 1)
-                    val maxDays = nextBilling.getActualMaximum(Calendar.DAY_OF_MONTH)
-                    nextBilling.set(Calendar.DAY_OF_MONTH, minOf(targetDay, maxDays))
-                    return nextBilling
+                    val nextMonth = lastPaid.plusMonths(1)
+                    nextMonth.withDayOfMonth(minOf(targetDay, nextMonth.lengthOfMonth()))
                 }
 
                 BillingType.INTERVAL_DAYS -> {
                     val interval = if (server.billingIntervalDays > 0) server.billingIntervalDays else 30
-                    nextBilling.add(Calendar.DAY_OF_YEAR, interval)
-                    return nextBilling
+                    lastPaid.plusDays(interval.toLong())
                 }
 
-                else -> return nextBilling
+                else -> lastPaid
             }
         }
 
-        val nextBilling = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-
-        when (bType) {
+        return when (bType) {
             BillingType.MONTHLY_DAY -> {
                 val targetDay = server.billingDayOfMonth.coerceIn(1, 31)
-                val currentYear = today.get(Calendar.YEAR)
-                val currentMonth = today.get(Calendar.MONTH)
-                val currentDay = today.get(Calendar.DAY_OF_MONTH)
-
-                if (currentDay <= targetDay) {
-                    val maxThisMonth = today.getActualMaximum(Calendar.DAY_OF_MONTH)
-                    val dayToSet = minOf(targetDay, maxThisMonth)
-                    nextBilling.set(currentYear, currentMonth, dayToSet)
+                if (today.dayOfMonth <= targetDay) {
+                    today.withDayOfMonth(minOf(targetDay, today.lengthOfMonth()))
                 } else {
-                    nextBilling.set(currentYear, currentMonth, 1)
-                    nextBilling.add(Calendar.MONTH, 1)
-                    val maxNextMonth = nextBilling.getActualMaximum(Calendar.DAY_OF_MONTH)
-                    val dayToSet = minOf(targetDay, maxNextMonth)
-                    nextBilling.set(Calendar.DAY_OF_MONTH, dayToSet)
+                    val nextMonth = today.plusMonths(1).withDayOfMonth(1)
+                    nextMonth.withDayOfMonth(minOf(targetDay, nextMonth.lengthOfMonth()))
                 }
-                return nextBilling
             }
 
             BillingType.INTERVAL_DAYS -> {
                 val interval = if (server.billingIntervalDays > 0) server.billingIntervalDays else 30
-                val baseTime = if (server.createdAt > 0) server.createdAt else today.timeInMillis
-                nextBilling.timeInMillis = baseTime + interval * 24L * 60 * 60 * 1000
-                nextBilling.set(Calendar.HOUR_OF_DAY, 0)
-                nextBilling.set(Calendar.MINUTE, 0)
-                nextBilling.set(Calendar.SECOND, 0)
-                nextBilling.set(Calendar.MILLISECOND, 0)
-                return nextBilling
+                val base = if (server.createdAt > 0L) toLocalDate(server.createdAt) else today
+                base.plusDays(interval.toLong())
             }
 
-            else -> return nextBilling
+            else -> today
         }
     }
 
     fun addPeriod(server: ServerEntity, baseDateMs: Long? = null): Long {
-        val bType = try {
-            BillingType.valueOf(server.billingType)
-        } catch (_: Exception) {
-            BillingType.NONE
-        }
-
-        val baseCal = if (baseDateMs != null && baseDateMs > 0L) {
-            Calendar.getInstance().apply {
-                timeInMillis = baseDateMs
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
+        val base = if (baseDateMs != null && baseDateMs > 0L) {
+            toLocalDate(baseDateMs)
         } else {
             getNextDueDate(server)
         }
 
-        when (bType) {
+        val next = when (billingType(server)) {
             BillingType.MONTHLY_DAY -> {
                 val targetDay = server.billingDayOfMonth.coerceIn(1, 31)
-                baseCal.set(Calendar.DAY_OF_MONTH, 1)
-                baseCal.add(Calendar.MONTH, 1)
-                val maxDays = baseCal.getActualMaximum(Calendar.DAY_OF_MONTH)
-                baseCal.set(Calendar.DAY_OF_MONTH, minOf(targetDay, maxDays))
-                return baseCal.timeInMillis
+                val nextMonth = base.plusMonths(1)
+                nextMonth.withDayOfMonth(minOf(targetDay, nextMonth.lengthOfMonth()))
             }
 
             BillingType.INTERVAL_DAYS -> {
                 val interval = if (server.billingIntervalDays > 0) server.billingIntervalDays else 30
-                baseCal.add(Calendar.DAY_OF_YEAR, interval)
-                return baseCal.timeInMillis
+                base.plusDays(interval.toLong())
             }
 
-            else -> return baseCal.timeInMillis
+            else -> base
         }
+        return next.atStartOfDay(zone()).toInstant().toEpochMilli()
     }
 
     fun subtractPeriod(server: ServerEntity, baseDateMs: Long? = null): Long {
-        val bType = try {
-            BillingType.valueOf(server.billingType)
-        } catch (_: Exception) {
-            BillingType.NONE
-        }
-
-        val baseCal = if (baseDateMs != null && baseDateMs > 0L) {
-            Calendar.getInstance().apply {
-                timeInMillis = baseDateMs
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
+        val base = if (baseDateMs != null && baseDateMs > 0L) {
+            toLocalDate(baseDateMs)
         } else {
             getNextDueDate(server)
         }
 
-        when (bType) {
+        val previous = when (billingType(server)) {
             BillingType.MONTHLY_DAY -> {
                 val targetDay = server.billingDayOfMonth.coerceIn(1, 31)
-                baseCal.set(Calendar.DAY_OF_MONTH, 1)
-                baseCal.add(Calendar.MONTH, -1)
-                val maxDays = baseCal.getActualMaximum(Calendar.DAY_OF_MONTH)
-                baseCal.set(Calendar.DAY_OF_MONTH, minOf(targetDay, maxDays))
-                return baseCal.timeInMillis
+                val prevMonth = base.minusMonths(1)
+                prevMonth.withDayOfMonth(minOf(targetDay, prevMonth.lengthOfMonth()))
             }
 
             BillingType.INTERVAL_DAYS -> {
                 val interval = if (server.billingIntervalDays > 0) server.billingIntervalDays else 30
-                baseCal.add(Calendar.DAY_OF_YEAR, -interval)
-                return baseCal.timeInMillis
+                base.minusDays(interval.toLong())
             }
 
-            else -> return baseCal.timeInMillis
+            else -> base
         }
+        return previous.atStartOfDay(zone()).toInstant().toEpochMilli()
     }
 
     fun calculateStatus(server: ServerEntity): BillingStatus {
-        val bType = try {
-            BillingType.valueOf(server.billingType)
-        } catch (_: Exception) {
-            BillingType.NONE
-        }
-
-        val today = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
+        val bType = billingType(server)
+        val today = LocalDate.now(zone())
 
         return when (bType) {
             BillingType.NONE -> {
@@ -232,9 +155,8 @@ object BillingManager {
 
             BillingType.MONTHLY_DAY -> {
                 val nextBilling = getNextDueDate(server)
-                val diffMs = nextBilling.timeInMillis - today.timeInMillis
-                val daysLeft = (diffMs / (24L * 60 * 60 * 1000)).toInt()
-                val dateStr = dateFormat.format(nextBilling.time)
+                val daysLeft = ChronoUnit.DAYS.between(today, nextBilling).toInt()
+                val dateStr = nextBilling.format(dateFormat)
 
                 val badge = formatDaysBadge(daysLeft, dateStr)
                 BillingStatus(
@@ -251,9 +173,8 @@ object BillingManager {
             BillingType.INTERVAL_DAYS -> {
                 val nextBilling = getNextDueDate(server)
                 val interval = if (server.billingIntervalDays > 0) server.billingIntervalDays else 30
-                val diffMs = nextBilling.timeInMillis - today.timeInMillis
-                val daysLeft = (diffMs / (24L * 60 * 60 * 1000)).toInt()
-                val dateStr = dateFormat.format(nextBilling.time)
+                val daysLeft = ChronoUnit.DAYS.between(today, nextBilling).toInt()
+                val dateStr = nextBilling.format(dateFormat)
 
                 val badge = formatDaysBadge(daysLeft, dateStr)
                 BillingStatus(

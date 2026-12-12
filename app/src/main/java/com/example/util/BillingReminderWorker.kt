@@ -5,7 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.data.billing.BillingManager
 import com.example.data.billing.BillingType
-import com.example.data.db.AppDatabase
+import com.example.data.repository.AppRepository
 import kotlinx.coroutines.flow.first
 
 /**
@@ -32,10 +32,11 @@ class BillingReminderWorker(
             ?.takeIf { it.isNotEmpty() }
             ?: setOf(7, 3, 1)
 
-        val dao = AppDatabase.getDatabase(applicationContext).serverDao()
+        val repository = AppRepository(applicationContext)
+        repository.encryptLegacySecrets()
         val now = System.currentTimeMillis()
 
-        val servers = dao.getAllServers().first().map { server ->
+        val servers = repository.allServers.first().map { server ->
             val isApiBacked = server.billingType == BillingType.TIMEWEB_CLOUD.name ||
                 server.billingType == BillingType.SELECTEL.name ||
                 server.billingType == BillingType.BEGET.name
@@ -62,7 +63,7 @@ class BillingReminderWorker(
                 cachedDaysLeft = result.daysLeft,
                 billingLastCheckedAt = now
             )
-            dao.updateServer(updated)
+            repository.saveServer(updated)
             updated
         }
 

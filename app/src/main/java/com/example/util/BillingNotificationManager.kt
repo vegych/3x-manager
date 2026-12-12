@@ -14,9 +14,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.data.billing.BillingManager
 import com.example.data.db.ServerEntity
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.LocalDate
 
 object BillingNotificationManager {
     const val CHANNEL_ID = "billing_reminders"
@@ -53,7 +51,7 @@ object BillingNotificationManager {
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
-        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val todayKey = LocalDate.now().toString()
 
         servers.forEach { server ->
             val status = BillingManager.calculateStatus(server)

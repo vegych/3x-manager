@@ -159,7 +159,7 @@ class TunnelService : Service() {
             try {
                 if (config.type == "SSH") {
                     Log.i(TAG, "Starting SSH tunnel #${config.id}: ${config.sshUser}@${config.sshHost}:${config.sshPort} forward :${config.localPort} -> ${config.remoteTargetHost}:${config.remoteTargetPort}")
-                    val result = sshManager.startTunnel(config)
+                    val result = sshManager.startTunnel(config, applicationContext)
                     if (result.isSuccess) {
                         val boundPort = result.getOrNull() ?: config.localPort
                         val activeState = initState.copy(

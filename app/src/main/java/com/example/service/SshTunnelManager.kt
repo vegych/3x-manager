@@ -1,5 +1,6 @@
 package com.example.service
 
+import android.content.Context
 import android.util.Log
 import com.example.data.db.TunnelConfigEntity
 import com.jcraft.jsch.JSch
@@ -36,7 +37,7 @@ class SshTunnelManager {
         return sessions[configId]?.isConnected == true
     }
 
-    suspend fun startTunnel(config: TunnelConfigEntity): Result<Int> = withContext(Dispatchers.IO) {
+    suspend fun startTunnel(config: TunnelConfigEntity, context: Context): Result<Int> = withContext(Dispatchers.IO) {
         // If tunnel for this config is already active and connected, return success immediately
         val existing = sessions[config.id]
         if (existing != null && existing.isConnected) {
@@ -57,6 +58,10 @@ class SshTunnelManager {
             if (host.isBlank()) {
                 return@withContext Result.failure(Exception("Укажите IP или домен SSH-сервера"))
             }
+
+            val expectedFingerprint = SshKnownHosts.getFingerprint(context, config.id, host, port)
+            val hostKeyRepository = TofuHostKeyRepository(expectedFingerprint)
+            jschInstance.hostKeyRepository = hostKeyRepository
 
             // 1. Add SSH Key identity if using KEY authentication
             val isKeyAuth = config.sshAuthType == "KEY" || (config.sshKey.isNotBlank() && config.sshPassword.isBlank())
@@ -110,7 +115,8 @@ class SshTunnelManager {
             }
 
             // 4. Configure Session & PreferredAuthentications
-            sshSession.setConfig("StrictHostKeyChecking", "no")
+            // TOFU is handled by TofuHostKeyRepository: a changed key aborts the handshake.
+            sshSession.setConfig("StrictHostKeyChecking", "yes")
 
             if (isKeyAuth) {
                 sshSession.setConfig("PreferredAuthentications", "publickey,password,keyboard-interactive")
@@ -132,6 +138,15 @@ class SshTunnelManager {
 
             Log.i(tag, "Connecting SSH $user@$host:$port (configId=${config.id}, AuthType: ${if (isKeyAuth) "KEY" else "PASSWORD"})...")
             sshSession.connect(15000)
+
+            // Remember the key only after a successful handshake (first connection = TOFU).
+            val acceptedFingerprint = hostKeyRepository.acceptedFingerprint
+            if (expectedFingerprint.isNullOrBlank() && acceptedFingerprint != null) {
+                SshKnownHosts.saveFingerprint(context, config.id, host, port, acceptedFingerprint)
+                Log.i(tag, "Saved SSH host key for config ${config.id}: $acceptedFingerprint")
+            } else if (acceptedFingerprint != null) {
+                Log.d(tag, "SSH host key verified for config ${config.id}: $acceptedFingerprint")
+            }
 
             // 5. Port Forwarding
             val targetHost = if (config.remoteTargetHost.isNotBlank()) config.remoteTargetHost else "127.0.0.1"
@@ -156,6 +171,8 @@ class SshTunnelManager {
             Log.e(tag, "SSH Connection failed for config ${config.id}: $msg", e)
             stopTunnel(config.id)
             val friendlyMsg = when {
+                msg.contains("HostKey", ignoreCase = true) ->
+                    "SSH-ключ сервера изменился! Подключение остановлено. Если ключ сервера действительно сменился, сбросьте сохранённый ключ в настройках сервера."
                 msg.contains("Auth fail", ignoreCase = true) ->
                     "Ошибка авторизации: не подошел ${if (config.sshAuthType == "KEY") "SSH-ключ" else "пароль"} для ${config.sshUser}@${config.sshHost}"
                 msg.contains("timeout", ignoreCase = true) || msg.contains("timed out", ignoreCase = true) ->

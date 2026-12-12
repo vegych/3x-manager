@@ -1,6 +1,7 @@
 package com.example.ui.web
 
 import android.annotation.SuppressLint
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.http.SslError
@@ -14,8 +15,20 @@ import android.webkit.WebViewClient
 import com.example.data.db.ServerEntity
 
 object ServerWebViewStore {
-    private val webViewMap = mutableMapOf<Long, WebView>()
+    private const val MAX_LIVE_WEBVIEWS = 4
+
+    // Access-order map: the least recently used tab is evicted first.
+    private val webViewMap = LinkedHashMap<Long, WebView>(16, 0.75f, true)
     private val desktopModeMap = mutableMapOf<Long, Boolean>()
+
+    @Volatile
+    private var activeServerId: Long? = null
+
+    fun setActiveServer(serverId: Long?) {
+        activeServerId = serverId
+        // Touch the active entry so it becomes the most recently used.
+        serverId?.let { webViewMap[it] }
+    }
 
     @Volatile
     private var autoCloseSponsorAdsEnabled: Boolean = true
@@ -276,7 +289,30 @@ object ServerWebViewStore {
         }
 
         webViewMap[serverId] = newWebView
+        evictIfNeeded()
         return newWebView
+    }
+
+    private fun evictIfNeeded() {
+        while (webViewMap.size > MAX_LIVE_WEBVIEWS) {
+            val victim = webViewMap.keys.firstOrNull { it != activeServerId } ?: break
+            destroyWebView(victim)
+        }
+    }
+
+    /** Called from Activity.onTrimMemory; keeps the visible tab and drops the rest. */
+    fun onTrimMemory(level: Int) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE) {
+            destroyAll()
+            return
+        }
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            val active = activeServerId
+            while (webViewMap.size > 2) {
+                val victim = webViewMap.keys.firstOrNull { it != active } ?: break
+                destroyWebView(victim)
+            }
+        }
     }
 
     private fun bindClients(

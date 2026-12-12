@@ -63,6 +63,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.db.ServerEntity
 import com.example.service.ActiveTunnelState
+import com.example.service.SshKnownHosts
 import com.example.ui.components.TermiusBadgeL
 import com.example.ui.i18n.RussianStrings
 import com.example.ui.i18n.Strings
@@ -568,6 +570,16 @@ fun ServerEditDialogClean(
     var sshKey by remember { mutableStateOf(initialServer?.sshKey ?: "") }
     var sshKeyPassphrase by remember { mutableStateOf(initialServer?.sshKeyPassphrase ?: "") }
 
+    // TOFU host key: show the fingerprint saved after the first successful connection.
+    var savedHostFingerprint by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(initialServer?.id, sshHost, sshPortText) {
+        val id = initialServer?.id ?: 0L
+        val port = sshPortText.toIntOrNull() ?: 22
+        savedHostFingerprint = if (id > 0 && sshHost.isNotBlank()) {
+            SshKnownHosts.getFingerprint(context, id, sshHost, port)
+        } else null
+    }
+
     // File picker for SSH Key
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -1015,6 +1027,43 @@ fun ServerEditDialogClean(
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
+
+                                if (savedHostFingerprint != null && initialServer != null && initialServer.id > 0) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = strings.sshHostKeyTitle,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = savedHostFingerprint ?: "",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = strings.sshHostKeyHint,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        TextButton(
+                                            onClick = {
+                                                SshKnownHosts.clear(context, initialServer.id)
+                                                savedHostFingerprint = null
+                                                Toast.makeText(context, strings.sshHostKeyResetDone, Toast.LENGTH_SHORT).show()
+                                            },
+                                            contentPadding = PaddingValues(0.dp)
+                                        ) {
+                                            Text(strings.sshHostKeyReset, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1222,7 +1271,7 @@ fun ServerEditDialogClean(
                                                 ) {
                                                     Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp), tint = CyanPrimary)
                                                     Spacer(modifier = Modifier.width(4.dp))
-                                                    Text("Календарь", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CyanPrimary)
+                                                    Text(strings.calendarLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CyanPrimary)
                                                 }
                                             }
                                         }
@@ -1235,7 +1284,7 @@ fun ServerEditDialogClean(
                                             )
                                         }
                                         val nextDue = remember(tempServer) { BillingManager.getNextDueDate(tempServer) }
-                                        val nextDueStr = remember(nextDue) { BillingManager.fullDateFormat.format(nextDue.time) }
+                                        val nextDueStr = remember(nextDue) { nextDue.format(BillingManager.fullDateFormat) }
                                         val tempStatus = remember(tempServer) { BillingManager.calculateStatus(tempServer) }
 
                                         Surface(
@@ -1345,7 +1394,8 @@ fun ServerEditDialogClean(
                                         CycleStartDateSelector(
                                             billingLastPaidDate = billingLastPaidDate,
                                             onDateChanged = { newMs -> billingLastPaidDate = newMs },
-                                            context = context
+                                            context = context,
+                                            strings = strings
                                         )
 
                                         val intervalVal = billingIntervalDaysText.toIntOrNull()?.coerceAtLeast(1) ?: 30
@@ -1357,7 +1407,7 @@ fun ServerEditDialogClean(
                                             )
                                         }
                                         val nextDueInterval = remember(tempIntervalServer) { BillingManager.getNextDueDate(tempIntervalServer) }
-                                        val nextDueIntervalStr = remember(nextDueInterval) { BillingManager.fullDateFormat.format(nextDueInterval.time) }
+                                        val nextDueIntervalStr = remember(nextDueInterval) { nextDueInterval.format(BillingManager.fullDateFormat) }
                                         val tempIntervalStatus = remember(tempIntervalServer) { BillingManager.calculateStatus(tempIntervalServer) }
 
                                         Surface(
@@ -1962,15 +2012,17 @@ fun ServerEditDialogClean(
 fun CycleStartDateSelector(
     billingLastPaidDate: Long,
     onDateChanged: (Long) -> Unit,
-    context: Context
+    context: Context,
+    strings: Strings = RussianStrings
 ) {
-    val dateFormat = remember { java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale("ru")) }
-    val startDateStr = remember(billingLastPaidDate) {
+    val zone = remember { java.time.ZoneId.systemDefault() }
+    val startDate = remember(billingLastPaidDate) {
         if (billingLastPaidDate > 0L) {
-            dateFormat.format(java.util.Date(billingLastPaidDate))
-        } else {
-            "От текущей даты (авто)"
-        }
+            java.time.Instant.ofEpochMilli(billingLastPaidDate).atZone(zone).toLocalDate()
+        } else null
+    }
+    val startDateStr = remember(startDate, strings) {
+        startDate?.format(BillingManager.fullDateFormat) ?: strings.autoFromCurrentDate
     }
 
     Column(
@@ -1989,7 +2041,7 @@ fun CycleStartDateSelector(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Стартовый день (дата отсчета цикла):",
+                    text = strings.cycleStartLabel,
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2013,34 +2065,24 @@ fun CycleStartDateSelector(
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                         modifier = Modifier.height(34.dp)
                     ) {
-                        Text("Сбросить", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = RedAccent)
+                        Text(strings.btnReset, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = RedAccent)
                     }
                 }
 
                 // Календарь button
                 OutlinedButton(
                     onClick = {
-                        val calendar = java.util.Calendar.getInstance()
-                        if (billingLastPaidDate > 0L) {
-                            calendar.timeInMillis = billingLastPaidDate
-                        }
+                        val initial = startDate ?: java.time.LocalDate.now(zone)
                         android.app.DatePickerDialog(
                             context,
                             { _, year, month, dayOfMonth ->
-                                val selCal = java.util.Calendar.getInstance().apply {
-                                    set(java.util.Calendar.YEAR, year)
-                                    set(java.util.Calendar.MONTH, month)
-                                    set(java.util.Calendar.DAY_OF_MONTH, dayOfMonth)
-                                    set(java.util.Calendar.HOUR_OF_DAY, 0)
-                                    set(java.util.Calendar.MINUTE, 0)
-                                    set(java.util.Calendar.SECOND, 0)
-                                    set(java.util.Calendar.MILLISECOND, 0)
-                                }
-                                onDateChanged(selCal.timeInMillis)
+                                val selected = java.time.LocalDate.of(year, month + 1, dayOfMonth)
+                                    .atStartOfDay(zone).toInstant().toEpochMilli()
+                                onDateChanged(selected)
                             },
-                            calendar.get(java.util.Calendar.YEAR),
-                            calendar.get(java.util.Calendar.MONTH),
-                            calendar.get(java.util.Calendar.DAY_OF_MONTH)
+                            initial.year,
+                            initial.monthValue - 1,
+                            initial.dayOfMonth
                         ).show()
                     },
                     shape = RoundedCornerShape(8.dp),
@@ -2049,7 +2091,7 @@ fun CycleStartDateSelector(
                 ) {
                     Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp), tint = CyanPrimary)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Календарь", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CyanPrimary)
+                    Text(strings.calendarLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CyanPrimary)
                 }
             }
         }

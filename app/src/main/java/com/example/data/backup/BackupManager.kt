@@ -65,6 +65,22 @@ object BackupManager {
             sObj.put("bindToLan", server.bindToLan)
             sObj.put("usageCount", server.usageCount)
             sObj.put("lastConnectedAt", server.lastConnectedAt)
+            sObj.put("createdAt", server.createdAt)
+            sObj.put("tunnelId", server.tunnelId ?: 0L)
+            sObj.put("isDefault", server.isDefault)
+            sObj.put("billingType", server.billingType)
+            sObj.put("billingDayOfMonth", server.billingDayOfMonth)
+            sObj.put("billingIntervalDays", server.billingIntervalDays)
+            sObj.put("billingLastPaidDate", server.billingLastPaidDate)
+            sObj.put("billingCostMonthly", server.billingCostMonthly)
+            sObj.put("billingApiKey", server.billingApiKey)
+            sObj.put("cachedBalance", server.cachedBalance ?: JSONObject.NULL)
+            sObj.put("cachedCurrency", server.cachedCurrency)
+            sObj.put("cachedHoursLeft", server.cachedHoursLeft ?: JSONObject.NULL)
+            sObj.put("cachedDaysLeft", server.cachedDaysLeft ?: JSONObject.NULL)
+            sObj.put("billingLastCheckedAt", server.billingLastCheckedAt)
+            sObj.put("apiAutoRefreshEnabled", server.apiAutoRefreshEnabled)
+            sObj.put("apiAutoRefreshIntervalHours", server.apiAutoRefreshIntervalHours)
             serversArray.put(sObj)
         }
         root.put("servers", serversArray)
@@ -110,7 +126,29 @@ object BackupManager {
                     remoteTargetPort = sObj.optInt("remoteTargetPort", 2370),
                     bindToLan = sObj.optBoolean("bindToLan", true),
                     usageCount = sObj.optInt("usageCount", 0),
-                    lastConnectedAt = sObj.optLong("lastConnectedAt", 0L)
+                    lastConnectedAt = sObj.optLong("lastConnectedAt", 0L),
+                    createdAt = sObj.optLong("createdAt", System.currentTimeMillis()),
+                    tunnelId = sObj.optLong("tunnelId", 0L).takeIf { it > 0L },
+                    isDefault = sObj.optBoolean("isDefault", false),
+                    billingType = sObj.optString("billingType", "NONE"),
+                    billingDayOfMonth = sObj.optInt("billingDayOfMonth", 1),
+                    billingIntervalDays = sObj.optInt("billingIntervalDays", 30),
+                    billingLastPaidDate = sObj.optLong("billingLastPaidDate", 0L),
+                    billingCostMonthly = sObj.optDouble("billingCostMonthly", 0.0),
+                    billingApiKey = sObj.optString("billingApiKey", ""),
+                    cachedBalance = if (sObj.has("cachedBalance") && !sObj.isNull("cachedBalance")) {
+                        sObj.optDouble("cachedBalance")
+                    } else null,
+                    cachedCurrency = sObj.optString("cachedCurrency", "RUB"),
+                    cachedHoursLeft = if (sObj.has("cachedHoursLeft") && !sObj.isNull("cachedHoursLeft")) {
+                        sObj.optInt("cachedHoursLeft")
+                    } else null,
+                    cachedDaysLeft = if (sObj.has("cachedDaysLeft") && !sObj.isNull("cachedDaysLeft")) {
+                        sObj.optInt("cachedDaysLeft")
+                    } else null,
+                    billingLastCheckedAt = sObj.optLong("billingLastCheckedAt", 0L),
+                    apiAutoRefreshEnabled = sObj.optBoolean("apiAutoRefreshEnabled", true),
+                    apiAutoRefreshIntervalHours = sObj.optInt("apiAutoRefreshIntervalHours", 2)
                 )
                 serversList.add(server)
             }
@@ -168,6 +206,26 @@ object BackupManager {
             Log.e(TAG, "WebDAV upload failed", e)
             Result.failure(Exception("Не удалось загрузить на WebDAV: ${e.message}"))
         }
+    }
+
+    /**
+     * Builds one of the two rotating auto-backup URLs, e.g.
+     * https://dav.example/backup.json -> https://dav.example/backup_1.json
+     */
+    fun backupUrlForSlot(baseUrl: String, slot: Int): String {
+        var url = baseUrl.trim()
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            url = "https://$url"
+        }
+        if (url.endsWith("/")) return url + "3xui_backup_$slot.json"
+
+        val slash = url.lastIndexOf('/')
+        val dir = if (slash >= 0) url.substring(0, slash + 1) else ""
+        val file = if (slash >= 0) url.substring(slash + 1) else url
+        val dot = file.lastIndexOf('.')
+        val stem = if (dot > 0) file.substring(0, dot) else file
+        val ext = if (dot > 0) file.substring(dot) else ".json"
+        return "$dir${stem}_$slot$ext"
     }
 
     /**

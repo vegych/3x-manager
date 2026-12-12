@@ -5,6 +5,8 @@ import com.example.data.api.XuiApiClient
 import com.example.data.db.AppDatabase
 import com.example.data.db.ServerEntity
 import com.example.data.db.TunnelConfigEntity
+import com.example.data.db.withDecryptedSecrets
+import com.example.data.db.withEncryptedSecrets
 import com.example.data.model.BaseResponse
 import com.example.data.model.ClientStatItem
 import com.example.data.model.InboundItem
@@ -16,21 +18,38 @@ import com.example.data.model.XrayStatusObj
 import com.example.service.NetworkUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 class AppRepository(context: Context) {
-    private val database = AppDatabase.getDatabase(context)
+    private val appContext = context.applicationContext
+    private val database = AppDatabase.getDatabase(appContext)
     private val serverDao = database.serverDao()
     private val tunnelDao = database.tunnelDao()
     private val apiClient = XuiApiClient()
+    private val prefs = appContext.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
 
-    val allServers: Flow<List<ServerEntity>> = serverDao.getAllServers()
-    val allTunnels: Flow<List<TunnelConfigEntity>> = tunnelDao.getAllTunnels()
-    val defaultServer: Flow<ServerEntity?> = serverDao.getDefaultServer()
+    val allServers: Flow<List<ServerEntity>> =
+        serverDao.getAllServers().map { list -> list.map { it.withDecryptedSecrets() } }
+    val allTunnels: Flow<List<TunnelConfigEntity>> =
+        tunnelDao.getAllTunnels().map { list -> list.map { it.withDecryptedSecrets() } }
+    val defaultServer: Flow<ServerEntity?> =
+        serverDao.getDefaultServer().map { it?.withDecryptedSecrets() }
 
     suspend fun initDefaultDataIfNeeded() = withContext(Dispatchers.IO) {
         // Clean start: No hardcoded demo IP addresses or credentials
+    }
+
+    /** One-time migration of rows written before secret encryption was introduced. */
+    suspend fun encryptLegacySecrets() = withContext(Dispatchers.IO) {
+        if (prefs.getBoolean("secrets_encrypted_v1", false)) return@withContext
+        val servers = serverDao.getAllServers().firstOrNull().orEmpty()
+        servers.forEach { serverDao.updateServer(it.withEncryptedSecrets()) }
+        val tunnels = tunnelDao.getAllTunnels().firstOrNull().orEmpty()
+        tunnels.forEach { tunnelDao.updateTunnel(it.withEncryptedSecrets()) }
+        prefs.edit().putBoolean("secrets_encrypted_v1", true).apply()
     }
 
     suspend fun recordServerUsage(id: Long) = withContext(Dispatchers.IO) {
@@ -38,21 +57,33 @@ class AppRepository(context: Context) {
     }
 
     suspend fun saveServer(server: ServerEntity): Long = withContext(Dispatchers.IO) {
+        val stored = server.withEncryptedSecrets()
         if (server.id == 0L) {
-            val id = serverDao.insertServer(server)
+            val id = serverDao.insertServer(stored)
             if (server.isDefault) {
                 serverDao.clearDefaultServer()
                 serverDao.setDefaultServer(id)
             }
             id
         } else {
-            serverDao.updateServer(server)
+            serverDao.updateServer(stored)
             if (server.isDefault) {
                 serverDao.clearDefaultServer()
                 serverDao.setDefaultServer(server.id)
             }
             server.id
         }
+    }
+
+    /** Re-inserts a deleted server with its original id (used by the delete-undo action). */
+    suspend fun restoreServer(server: ServerEntity): Long = withContext(Dispatchers.IO) {
+        val stored = server.withEncryptedSecrets()
+        val id = serverDao.insertServer(stored)
+        if (server.isDefault) {
+            serverDao.clearDefaultServer()
+            serverDao.setDefaultServer(id)
+        }
+        id
     }
 
     suspend fun deleteServer(server: ServerEntity) = withContext(Dispatchers.IO) {
@@ -65,10 +96,11 @@ class AppRepository(context: Context) {
     }
 
     suspend fun saveTunnel(tunnel: TunnelConfigEntity): Long = withContext(Dispatchers.IO) {
+        val stored = tunnel.withEncryptedSecrets()
         if (tunnel.id == 0L) {
-            tunnelDao.insertTunnel(tunnel)
+            tunnelDao.insertTunnel(stored)
         } else {
-            tunnelDao.updateTunnel(tunnel)
+            tunnelDao.updateTunnel(stored)
             tunnel.id
         }
     }
@@ -78,7 +110,7 @@ class AppRepository(context: Context) {
     }
 
     suspend fun getTunnelById(id: Long): TunnelConfigEntity? = withContext(Dispatchers.IO) {
-        tunnelDao.getTunnelById(id)
+        tunnelDao.getTunnelById(id)?.withDecryptedSecrets()
     }
 
     suspend fun pingServer(server: ServerEntity, tunnelPort: Int? = null): Long = withContext(Dispatchers.IO) {

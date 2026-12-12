@@ -56,6 +56,10 @@ interface Strings {
     val actionPickFile: String
     val keyPassphraseField: String
     val sshPasswordField: String
+    val sshHostKeyTitle: String
+    val sshHostKeyHint: String
+    val sshHostKeyReset: String
+    val sshHostKeyResetDone: String
 
     val billingSectionHeader: String
     val billingSectionSub: String
@@ -81,6 +85,10 @@ interface Strings {
     val msgBillingExtended: (String, String) -> String
     val nextPaymentDateLabel: String
     val btnResetToAuto: String
+    val btnReset: String
+    val autoFromCurrentDate: String
+    val cycleStartLabel: String
+    val calendarLabel: String
 
     val billingNotifSectionHeader: String
     val billingNotifToggleLabel: String
@@ -151,6 +159,15 @@ interface Strings {
     val localBackupDesc: String
     val btnSaveFile: String
     val btnLoadFile: String
+    val backupPassphraseLabel: String
+    val backupPassphraseHint: String
+    val backupPassphraseRequired: String
+    val shareBackup: String
+    val autoBackupTitle: String
+    val autoBackupHint: String
+    val autoBackupNeedsPassphrase: String
+    val restoreConfirmTitle: String
+    val restoreConfirmText: String
 
     val webdavTitle: String
     val webdavDesc: String
@@ -160,6 +177,7 @@ interface Strings {
     val btnUpload: String
     val btnDownload: String
     val webdavHint: String
+    val urlRequired: String
 
     val versionPrefix: String
     val btnCheckUpdates: String
@@ -191,9 +209,13 @@ interface Strings {
     val allServersMenu: String
     val noOpenTabs: String
     val openTabsDrawerTooltip: String
+    val selectServerHint: String
 
     val msgServerSaved: (String) -> String
     val msgServerDeleted: (String) -> String
+    val undo: String
+    val billingExtended: (String) -> String
+    val serverDeleted: (String) -> String
     val msgBackupRestored: (Int) -> String
     val msgWebdavSuccess: String
     val msgUpToDate: (String) -> String
@@ -258,6 +280,10 @@ object RussianStrings : Strings {
     override val actionPickFile = "Выбрать файл"
     override val keyPassphraseField = "Passphrase ключа (если есть)"
     override val sshPasswordField = "SSH Пароль"
+    override val sshHostKeyTitle = "SSH-ключ хоста"
+    override val sshHostKeyHint = "Отпечаток сохранён при первом подключении. Если сервер сменил ключ, сбросьте его и подключитесь заново."
+    override val sshHostKeyReset = "Сбросить сохранённый ключ"
+    override val sshHostKeyResetDone = "Сохранённый SSH-ключ хоста сброшен"
 
     override val billingSectionHeader = "Оплата и продление сервера"
     override val billingSectionSub = "Напоминание об оплате и проверка баланса по API"
@@ -283,6 +309,10 @@ object RussianStrings : Strings {
     override val msgBillingExtended: (String, String) -> String = { name, date -> "Оплата «$name» продлена до $date" }
     override val nextPaymentDateLabel = "Дата следующей оплаты:"
     override val btnResetToAuto = "Авто-расчет"
+    override val btnReset = "Сбросить"
+    override val autoFromCurrentDate = "От текущей даты (авто)"
+    override val cycleStartLabel = "Стартовый день (дата отсчета цикла):"
+    override val calendarLabel = "Календарь"
 
     override val billingNotifSectionHeader = "Уведомления об оплате серверов"
     override val billingNotifToggleLabel = "Уведомления об оплате"
@@ -353,6 +383,15 @@ object RussianStrings : Strings {
     override val localBackupDesc = "Экспорт/импорт файла настроек всех серверов"
     override val btnSaveFile = "Сохранить"
     override val btnLoadFile = "Загрузить"
+    override val backupPassphraseLabel = "Пароль шифрования бэкапа"
+    override val backupPassphraseHint = "Пароль нужен для шифрования файла и копии на WebDAV. Без него бэкап не восстановить."
+    override val backupPassphraseRequired = "Сначала задайте пароль шифрования бэкапа"
+    override val shareBackup = "Поделиться JSON"
+    override val autoBackupTitle = "Автобэкап на WebDAV"
+    override val autoBackupHint = "Раз в сутки, хранятся 2 последние копии: backup_1.json и backup_2.json"
+    override val autoBackupNeedsPassphrase = "Для автобэкапа задайте пароль шифрования"
+    override val restoreConfirmTitle = "Восстановить резервную копию?"
+    override val restoreConfirmText = "Текущие серверы останутся, данные из бэкапа добавятся. Продолжить?"
 
     override val webdavTitle = "Облако WebDAV"
     override val webdavDesc = "Яндекс Диск, Nextcloud, ownCloud или персональный сервер"
@@ -362,6 +401,7 @@ object RussianStrings : Strings {
     override val btnUpload = "Выгрузить"
     override val btnDownload = "Загрузить"
     override val webdavHint = "Для Яндекс Диска: https://webdav.yandex.ru и пароль приложения из Яндекс ID"
+    override val urlRequired = "Укажите URL"
 
     override val versionPrefix = "Версия"
     override val btnCheckUpdates = "Проверить обновления"
@@ -395,9 +435,13 @@ object RussianStrings : Strings {
     override val allServersMenu = "Главное меню (Все сервера)"
     override val noOpenTabs = "Нет открытых серверов"
     override val openTabsDrawerTooltip = "Открытые серверы"
+    override val selectServerHint = "Выберите сервер слева, чтобы открыть панель"
 
     override val msgServerSaved: (String) -> String = { name -> "Сервер «$name» сохранен" }
     override val msgServerDeleted: (String) -> String = { name -> "Сервер «$name» удален" }
+    override val undo = "Отменить"
+    override val billingExtended: (String) -> String = { date -> "Оплата продлена до $date" }
+    override val serverDeleted: (String) -> String = { name -> "Сервер «$name» удалён" }
     override val msgBackupRestored: (Int) -> String = { count -> "Восстановлено серверов: $count" }
     override val msgWebdavSuccess = "Резервная копия выгружена на WebDAV"
     override val msgUpToDate: (String) -> String = { version -> "У вас установлена последняя версия ($version)" }
@@ -454,6 +498,10 @@ object EnglishStrings : Strings {
     override val actionPickFile = "Pick file"
     override val keyPassphraseField = "Key Passphrase (if any)"
     override val sshPasswordField = "SSH Password"
+    override val sshHostKeyTitle = "SSH host key"
+    override val sshHostKeyHint = "The fingerprint was saved on first connection. If the server key changed, reset it and connect again."
+    override val sshHostKeyReset = "Reset saved host key"
+    override val sshHostKeyResetDone = "Saved SSH host key reset"
 
     override val billingSectionHeader = "Server Renewal & Billing"
     override val billingSectionSub = "Payment reminders and balance tracking via API"
@@ -479,6 +527,10 @@ object EnglishStrings : Strings {
     override val msgBillingExtended: (String, String) -> String = { name, date -> "Payment for '$name' extended to $date" }
     override val nextPaymentDateLabel = "Next payment date:"
     override val btnResetToAuto = "Auto calculate"
+    override val btnReset = "Reset"
+    override val autoFromCurrentDate = "From current date (auto)"
+    override val cycleStartLabel = "Cycle start date:"
+    override val calendarLabel = "Calendar"
 
     override val billingNotifSectionHeader = "Server Payment Notifications"
     override val billingNotifToggleLabel = "Payment Reminders"
@@ -549,6 +601,15 @@ object EnglishStrings : Strings {
     override val localBackupDesc = "Export or import server configurations file"
     override val btnSaveFile = "Save"
     override val btnLoadFile = "Load"
+    override val backupPassphraseLabel = "Backup encryption password"
+    override val backupPassphraseHint = "Used to encrypt the file and the WebDAV copy. Without it the backup cannot be restored."
+    override val backupPassphraseRequired = "Set a backup encryption password first"
+    override val shareBackup = "Share JSON"
+    override val autoBackupTitle = "WebDAV auto-backup"
+    override val autoBackupHint = "Once a day, keeps the 2 latest copies: backup_1.json and backup_2.json"
+    override val autoBackupNeedsPassphrase = "Set an encryption password for auto-backup"
+    override val restoreConfirmTitle = "Restore backup?"
+    override val restoreConfirmText = "Existing servers stay; data from the backup will be added. Continue?"
 
     override val webdavTitle = "WebDAV Cloud"
     override val webdavDesc = "Yandex Disk, Nextcloud, ownCloud or custom server"
@@ -558,6 +619,7 @@ object EnglishStrings : Strings {
     override val btnUpload = "Upload"
     override val btnDownload = "Download"
     override val webdavHint = "For Yandex Disk: https://webdav.yandex.ru and app password from Yandex ID"
+    override val urlRequired = "URL is required"
 
     override val versionPrefix = "Version"
     override val btnCheckUpdates = "Check for updates"
@@ -591,9 +653,13 @@ object EnglishStrings : Strings {
     override val allServersMenu = "Main Menu (All Servers)"
     override val noOpenTabs = "No open servers"
     override val openTabsDrawerTooltip = "Open servers"
+    override val selectServerHint = "Select a server on the left to open its panel"
 
     override val msgServerSaved: (String) -> String = { name -> "Server \"$name\" saved" }
     override val msgServerDeleted: (String) -> String = { name -> "Server \"$name\" deleted" }
+    override val undo = "Undo"
+    override val billingExtended: (String) -> String = { date -> "Payment extended to $date" }
+    override val serverDeleted: (String) -> String = { name -> "Server \"$name\" deleted" }
     override val msgBackupRestored: (Int) -> String = { count -> "Restored servers: $count" }
     override val msgWebdavSuccess = "Backup uploaded to WebDAV"
     override val msgUpToDate: (String) -> String = { version -> "You have the latest version ($version)" }

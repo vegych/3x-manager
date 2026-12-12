@@ -18,6 +18,7 @@ import com.example.service.TunnelService
 import com.example.ui.MainAppScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.MainViewModel
+import com.example.ui.web.ServerWebViewStore
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -55,8 +56,9 @@ class MainActivity : ComponentActivity() {
         val serviceIntent = Intent(this, TunnelService::class.java)
         bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE)
 
-        // Ensure the periodic billing reminders are registered (they run while the app is closed).
+        // Ensure the periodic billing reminders and auto-backup are registered.
         viewModel.syncBillingReminderSchedule()
+        viewModel.syncAutoBackupSchedule()
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -66,6 +68,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        ServerWebViewStore.onTrimMemory(level)
     }
 
     override fun onDestroy() {

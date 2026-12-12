@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -88,8 +89,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
@@ -99,6 +102,7 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -117,6 +121,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -135,6 +141,7 @@ import com.example.ui.theme.MintSecondary
 import com.example.ui.theme.RedAccent
 import com.example.ui.viewmodel.AppThemeMode
 import com.example.ui.viewmodel.MainViewModel
+import com.example.data.backup.BackupCrypto
 import com.example.ui.viewmodel.TunnelClosePolicy
 import kotlinx.coroutines.launch
 import java.io.BufferedReader
@@ -153,11 +160,14 @@ fun MainAppScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     var isTabsDrawerOpen by remember { mutableStateOf(false) }
     var scaffoldTopPadding by remember { mutableStateOf(52.dp) }
 
     var currentScreen by remember { mutableStateOf(ScreenState.SERVERS) }
     var webPanelUrl by remember { mutableStateOf("") }
+    val isWide = LocalConfiguration.current.screenWidthDp >= 600
+    LaunchedEffect(isWide) { if (isWide) currentScreen = ScreenState.SERVERS }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showChangelogDialog by remember { mutableStateOf(false) }
@@ -359,6 +369,7 @@ fun MainAppScreen(
                     )
                 }
             },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             modifier = Modifier.fillMaxSize()
         ) { innerPadding ->
             val topP = innerPadding.calculateTopPadding()
@@ -370,6 +381,109 @@ fun MainAppScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
+                if (isWide) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.width(360.dp).fillMaxHeight()) {
+                            ServersScreen(
+                                servers = servers,
+                                selectedServer = selectedServer,
+                                tunnelState = tunnelState,
+                                maskIp = maskIp,
+                                sortMode = sortMode,
+                                strings = strings,
+                                onSortModeChange = { viewModel.setSortMode(it) },
+                                onStopTunnel = { viewModel.stopAllTunnels(context) },
+                                onSelectServer = { server ->
+                                    viewModel.openServerTab(server, context)
+                                    webPanelUrl = server.getEffectiveUrl()
+                                    currentScreen = ScreenState.SERVERS
+                                },
+                                onSaveServer = { server -> viewModel.saveServer(server) },
+                                onDeleteServer = { server ->
+                                    viewModel.deleteServer(server)
+                                    coroutineScope.launch {
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = strings.serverDeleted(server.name),
+                                            actionLabel = strings.undo,
+                                            withDismissAction = true,
+                                            duration = SnackbarDuration.Long
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) {
+                                            viewModel.restoreDeletedServer(server)
+                                        }
+                                    }
+                                },
+                                onRefreshBilling = { server ->
+                                    viewModel.refreshServerBilling(server, notifyUser = true)
+                                },
+                                onExtendBilling = { server ->
+                                    val previousDate = server.billingLastPaidDate
+                                    viewModel.extendServerBilling(server) { newDate ->
+                                        val dateStr = com.example.data.billing.BillingManager.dateFormat.format(
+                                            java.time.Instant.ofEpochMilli(newDate)
+                                                .atZone(java.time.ZoneId.systemDefault())
+                                        )
+                                        coroutineScope.launch {
+                                            val result = snackbarHostState.showSnackbar(
+                                                message = strings.billingExtended(dateStr),
+                                                actionLabel = strings.undo,
+                                                withDismissAction = true,
+                                                duration = SnackbarDuration.Long
+                                            )
+                                            if (result == SnackbarResult.ActionPerformed) {
+                                                viewModel.setServerBillingLastPaid(server, previousDate)
+                                            }
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            if (selectedServer != null) {
+                                val targetUrl = if (tunnelState.isRunning) {
+                                    val path = selectedServer?.let { if (it.basePath.isNotBlank()) "/${it.basePath.trim('/')}" else "" } ?: ""
+                                    val scheme = if (selectedServer?.useHttps == true) "https" else "http"
+                                    "$scheme://127.0.0.1:${tunnelState.localPort}$path"
+                                } else {
+                                    selectedServer?.getEffectiveUrl() ?: ""
+                                }
+                                WebPanelScreen(
+                                    initialUrl = targetUrl,
+                                    server = selectedServer,
+                                    tunnelState = tunnelState,
+                                    openedServers = openedServers,
+                                    maskIp = maskIp,
+                                    strings = strings,
+                                    onStartTunnel = {
+                                        selectedServer?.let { s -> viewModel.startTunnelForServer(s, context) }
+                                    },
+                                    onOpenDrawer = { isTabsDrawerOpen = true },
+                                    onGoToServers = {
+                                        viewModel.onLeavePanel(context)
+                                        viewModel.clearSelectedServer()
+                                        currentScreen = ScreenState.SERVERS
+                                    },
+                                    onPanelVersionDetected = { ver ->
+                                        selectedServer?.let { viewModel.onPanelVersionDetected(it, ver) }
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = strings.selectServerHint,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(24.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
                 when (currentScreen) {
                     ScreenState.SERVERS -> {
                         ServersScreen(
@@ -391,12 +505,40 @@ fun MainAppScreen(
                             },
                             onDeleteServer = { server ->
                                 viewModel.deleteServer(server)
+                                coroutineScope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = strings.serverDeleted(server.name),
+                                        actionLabel = strings.undo,
+                                        withDismissAction = true,
+                                        duration = SnackbarDuration.Long
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        viewModel.restoreDeletedServer(server)
+                                    }
+                                }
                             },
                             onRefreshBilling = { server ->
                                 viewModel.refreshServerBilling(server, notifyUser = true)
                             },
                             onExtendBilling = { server ->
-                                viewModel.extendServerBilling(server)
+                                val previousDate = server.billingLastPaidDate
+                                viewModel.extendServerBilling(server) { newDate ->
+                                    val dateStr = com.example.data.billing.BillingManager.dateFormat.format(
+                                        java.time.Instant.ofEpochMilli(newDate)
+                                            .atZone(java.time.ZoneId.systemDefault())
+                                    )
+                                    coroutineScope.launch {
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = strings.billingExtended(dateStr),
+                                            actionLabel = strings.undo,
+                                            withDismissAction = true,
+                                            duration = SnackbarDuration.Long
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) {
+                                            viewModel.setServerBillingLastPaid(server, previousDate)
+                                        }
+                                    }
+                                }
                             }
                         )
                     }
@@ -433,6 +575,7 @@ fun MainAppScreen(
                         )
                     }
                 }
+                }
             }
         }
 
@@ -448,7 +591,7 @@ fun MainAppScreen(
             onSelectServer = { server ->
                 viewModel.selectServer(server, context)
                 webPanelUrl = server.getEffectiveUrl()
-                currentScreen = ScreenState.WEB_PANEL
+                if (!isWide) currentScreen = ScreenState.WEB_PANEL
                 isTabsDrawerOpen = false
             },
             onCloseTab = { server ->
@@ -990,20 +1133,30 @@ fun SettingsDialog(
     var webdavUser by remember { mutableStateOf(viewModel.getSavedWebdavUser()) }
     var webdavPass by remember { mutableStateOf(viewModel.getSavedWebdavPass()) }
     var isWebdavLoading by remember { mutableStateOf(false) }
+    var backupPassphrase by remember { mutableStateOf(viewModel.getBackupPassphrase()) }
+    var isBackupPassVisible by remember { mutableStateOf(false) }
+    val autoBackupEnabled by viewModel.autoBackupEnabled.collectAsStateWithLifecycle()
+    var showRestoreConfirm by remember { mutableStateOf(false) }
+    var restoreFromWebdav by remember { mutableStateOf(false) }
 
     // File Export Launcher (Allows saving to local files or cloud via system storage picker)
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                val json = viewModel.getBackupJson()
-                context.contentResolver.openOutputStream(uri)?.use { os ->
-                    os.write(json.toByteArray(Charsets.UTF_8))
+            val passphrase = viewModel.getBackupPassphrase()
+            if (passphrase.isBlank()) {
+                Toast.makeText(context, strings.backupPassphraseRequired, Toast.LENGTH_LONG).show()
+            } else {
+                try {
+                    val encrypted = BackupCrypto.encrypt(viewModel.getBackupJson(), passphrase)
+                    context.contentResolver.openOutputStream(uri)?.use { os ->
+                        os.write(encrypted.toByteArray(Charsets.UTF_8))
+                    }
+                    Toast.makeText(context, strings.msgServerSaved("Backup"), Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
                 }
-                Toast.makeText(context, strings.msgServerSaved("Backup"), Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1016,11 +1169,29 @@ fun SettingsDialog(
             try {
                 context.contentResolver.openInputStream(uri)?.use { stream ->
                     val content = BufferedReader(InputStreamReader(stream)).readText()
-                    viewModel.restoreBackup(content) { res ->
-                        if (res.isSuccess) {
-                            Toast.makeText(context, strings.msgBackupRestored(res.getOrNull() ?: 0), Toast.LENGTH_SHORT).show()
+                    val passphrase = viewModel.getBackupPassphrase()
+                    val json = if (BackupCrypto.isEncryptedBackup(content)) {
+                        val decrypted = BackupCrypto.decrypt(content, passphrase)
+                        if (decrypted.isFailure) {
+                            Toast.makeText(
+                                context,
+                                decrypted.exceptionOrNull()?.message ?: strings.backupPassphraseRequired,
+                                Toast.LENGTH_LONG
+                            ).show()
+                            null
                         } else {
-                            Toast.makeText(context, "Error: ${res.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                            decrypted.getOrNull()
+                        }
+                    } else {
+                        content
+                    }
+                    if (json != null) {
+                        viewModel.restoreBackup(json) { res ->
+                            if (res.isSuccess) {
+                                Toast.makeText(context, strings.msgBackupRestored(res.getOrNull() ?: 0), Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Error: ${res.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                            }
                         }
                     }
                 }
@@ -1565,6 +1736,34 @@ fun SettingsDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                OutlinedTextField(
+                                    value = backupPassphrase,
+                                    onValueChange = {
+                                        backupPassphrase = it
+                                        viewModel.setBackupPassphrase(it)
+                                    },
+                                    label = { Text(strings.backupPassphraseLabel) },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(10.dp),
+                                    visualTransformation = if (isBackupPassVisible) VisualTransformation.None
+                                    else PasswordVisualTransformation(),
+                                    trailingIcon = {
+                                        IconButton(onClick = { isBackupPassVisible = !isBackupPassVisible }) {
+                                            Icon(
+                                                imageVector = if (isBackupPassVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                contentDescription = null
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = strings.backupPassphraseHint,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1572,7 +1771,11 @@ fun SettingsDialog(
                                 ) {
                                     Button(
                                         onClick = {
-                                            exportLauncher.launch("3xui_backup_${System.currentTimeMillis() / 1000}.json")
+                                            if (backupPassphrase.isBlank()) {
+                                                Toast.makeText(context, strings.backupPassphraseRequired, Toast.LENGTH_LONG).show()
+                                            } else {
+                                                exportLauncher.launch("3xui_backup_${System.currentTimeMillis() / 1000}.json")
+                                            }
                                         },
                                         shape = RoundedCornerShape(10.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = CyanPrimary),
@@ -1594,7 +1797,8 @@ fun SettingsDialog(
 
                                     OutlinedButton(
                                         onClick = {
-                                            importLauncher.launch(arrayOf("application/json", "*/*"))
+                                            restoreFromWebdav = false
+                                            showRestoreConfirm = true
                                         },
                                         shape = RoundedCornerShape(10.dp),
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
@@ -1634,7 +1838,7 @@ fun SettingsDialog(
                                     Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Share JSON",
+                                        text = strings.shareBackup,
                                         style = MaterialTheme.typography.labelMedium,
                                         maxLines = 1,
                                         softWrap = false
@@ -1702,7 +1906,7 @@ fun SettingsDialog(
                                     Button(
                                         onClick = {
                                             if (webdavUrl.isBlank()) {
-                                                Toast.makeText(context, "URL is required", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, strings.urlRequired, Toast.LENGTH_SHORT).show()
                                                 return@Button
                                             }
                                             isWebdavLoading = true
@@ -1736,13 +1940,11 @@ fun SettingsDialog(
                                     OutlinedButton(
                                         onClick = {
                                             if (webdavUrl.isBlank()) {
-                                                Toast.makeText(context, "URL is required", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, strings.urlRequired, Toast.LENGTH_SHORT).show()
                                                 return@OutlinedButton
                                             }
-                                            isWebdavLoading = true
-                                            viewModel.restoreBackupFromWebdav(webdavUrl, webdavUser, webdavPass) {
-                                                isWebdavLoading = false
-                                            }
+                                            restoreFromWebdav = true
+                                            showRestoreConfirm = true
                                         },
                                         enabled = !isWebdavLoading && webdavUrl.isNotBlank(),
                                         shape = RoundedCornerShape(10.dp),
@@ -1761,6 +1963,38 @@ fun SettingsDialog(
                                         )
                                     }
                                 }
+
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = strings.autoBackupTitle,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = strings.autoBackupHint,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = autoBackupEnabled,
+                                        onCheckedChange = { checked ->
+                                            if (checked && backupPassphrase.isBlank()) {
+                                                Toast.makeText(context, strings.autoBackupNeedsPassphrase, Toast.LENGTH_LONG).show()
+                                            } else {
+                                                viewModel.saveWebdavConfig(webdavUrl, webdavUser, webdavPass)
+                                                viewModel.setAutoBackupEnabled(checked)
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -1769,6 +2003,37 @@ fun SettingsDialog(
         },
         confirmButton = {}
     )
+
+    if (showRestoreConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRestoreConfirm = false },
+            title = { Text(strings.restoreConfirmTitle) },
+            text = { Text(strings.restoreConfirmText) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRestoreConfirm = false
+                        if (restoreFromWebdav) {
+                            isWebdavLoading = true
+                            viewModel.restoreBackupFromWebdav(webdavUrl, webdavUser, webdavPass) {
+                                isWebdavLoading = false
+                            }
+                        } else {
+                            importLauncher.launch(arrayOf("application/json", "*/*"))
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CyanPrimary)
+                ) {
+                    Text(strings.btnLoadFile)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreConfirm = false }) {
+                    Text(strings.btnCancel)
+                }
+            }
+        )
+    }
 
     if (showChangelogDialog) {
         AlertDialog(
@@ -1784,11 +2049,8 @@ fun SettingsDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(strings.changelogTitle, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     }
-                    IconButton(
-                        onClick = { showChangelogDialog = false },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = "Закрыть", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    IconButton(onClick = { showChangelogDialog = false }) {
+                        Icon(Icons.Default.Close, contentDescription = strings.closeButton, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
@@ -1820,7 +2082,7 @@ fun SettingsDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = CyanPrimary),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Понятно")
+                    Text(strings.closeButton)
                 }
             }
         )

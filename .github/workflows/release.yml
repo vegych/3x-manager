@@ -4,10 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-    branches:
-      - releases
-      - main
-      - master
   workflow_dispatch:
 
 permissions:
@@ -20,12 +16,12 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -44,6 +40,14 @@ jobs:
           echo "VERSION_TAG=${VERSION_TAG}" >> $GITHUB_ENV
           echo "Building version ${VERSION_TAG} (code: ${BUILD_NUM})"
 
+      - name: Validate Release Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if [ "v${VERSION_NAME}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match version v${VERSION_NAME} in app/build.gradle.kts"
+            exit 1
+          fi
+
       - name: Restore Signing Keystore
         run: |
           if [ -s debug.keystore.base64 ]; then
@@ -58,6 +62,10 @@ jobs:
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
+
+      - name: Run Unit Tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+        working-directory: ${{ github.workspace }}
 
       - name: Build Release APK
         run: ./gradlew assembleRelease "-PversionCode=${{ github.run_number }}" "-PversionName=${{ env.VERSION_NAME }}" --stacktrace

@@ -24,6 +24,48 @@ data class ChangelogEntry(
 object AppChangelog {
     val history = listOf(
         ChangelogEntry(
+            version = "v1.2.8",
+            date = "Декабрь 2026",
+            releaseType = ReleaseType.IMPROVEMENT,
+            summary = "Проверка SSH-ключа сервера, шифрование секретов и бэкапов, автобэкап на WebDAV и двухпанельный режим",
+            categories = listOf(
+                ChangelogCategory(
+                    title = "🔐 Безопасность",
+                    items = listOf(
+                        "Проверка SSH host key по TOFU: отпечаток сохраняется при первом подключении, при смене ключа соединение блокируется",
+                        "В настройках сервера отображается отпечаток ключа и кнопка его сброса",
+                        "Пароли панели/SSH, приватные ключи, passphrase и API-ключи шифруются через Android Keystore",
+                        "Пароль WebDAV также хранится в зашифрованном виде"
+                    )
+                ),
+                ChangelogCategory(
+                    title = "☁️ Бэкапы",
+                    items = listOf(
+                        "JSON-бэкап шифруется парольной фразой (PBKDF2 + AES-GCM)",
+                        "Автобэкап на WebDAV раз в сутки с хранением 2 последних копий",
+                        "Восстановление бэкапа требует подтверждения"
+                    )
+                ),
+                ChangelogCategory(
+                    title = "📱 Интерфейс",
+                    items = listOf(
+                        "Двухпанельный режим на планшетах и в ландшафте: список серверов + панель",
+                        "Продление оплаты и удаление сервера можно отменить",
+                        "Локализованы календарь, сброс даты и кнопки закрытия; увеличены мелкие тач-зоны"
+                    )
+                ),
+                ChangelogCategory(
+                    title = "⚙️ Надёжность и CI",
+                    items = listOf(
+                        "Даты биллинга переведены на java.time — корректно для таймзон, DST и 30/31 дней",
+                        "WebView-вкладки ограничены LRU-кэшем и очищаются при нехватке памяти",
+                        "Релизы теперь публикуются только по тегу v*, тег сверяется с versionName",
+                        "В CI добавлен запуск unit-тестов, actions обновлены"
+                    )
+                )
+            )
+        ),
+        ChangelogEntry(
             version = "v1.2.7",
             date = "Декабрь 2026",
             releaseType = ReleaseType.BUG_FIX,

@@ -17,7 +17,10 @@ import com.example.service.TunnelService
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.Strings
 import com.example.ui.i18n.getAppStrings
+import com.example.data.backup.BackupCrypto
+import com.example.util.AutoBackupScheduler
 import com.example.util.BillingReminderScheduler
+import com.example.util.SecretCipher
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -275,21 +278,51 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun getSavedWebdavUrl(): String = prefs.getString("webdav_url", "") ?: ""
     fun getSavedWebdavUser(): String = prefs.getString("webdav_user", "") ?: ""
-    fun getSavedWebdavPass(): String = prefs.getString("webdav_pass", "") ?: ""
+    fun getSavedWebdavPass(): String =
+        SecretCipher.decrypt(prefs.getString("webdav_pass", "") ?: "")
 
     fun saveWebdavConfig(url: String, user: String, pass: String) {
         prefs.edit()
             .putString("webdav_url", url)
             .putString("webdav_user", user)
-            .putString("webdav_pass", pass)
+            .putString("webdav_pass", SecretCipher.encrypt(pass))
             .apply()
+    }
+
+    fun getBackupPassphrase(): String =
+        SecretCipher.decrypt(prefs.getString("backup_passphrase", "") ?: "")
+
+    fun setBackupPassphrase(pass: String) {
+        prefs.edit().putString("backup_passphrase", SecretCipher.encrypt(pass)).apply()
+    }
+
+    private val _autoBackupEnabled = MutableStateFlow(prefs.getBoolean("auto_backup_enabled", false))
+    val autoBackupEnabled: StateFlow<Boolean> = _autoBackupEnabled.asStateFlow()
+
+    fun setAutoBackupEnabled(enabled: Boolean) {
+        _autoBackupEnabled.value = enabled
+        prefs.edit().putBoolean("auto_backup_enabled", enabled).apply()
+        val app = getApplication<Application>()
+        if (enabled) AutoBackupScheduler.schedule(app) else AutoBackupScheduler.cancel(app)
+    }
+
+    fun syncAutoBackupSchedule() {
+        val app = getApplication<Application>()
+        if (_autoBackupEnabled.value) AutoBackupScheduler.schedule(app) else AutoBackupScheduler.cancel(app)
     }
 
     fun uploadBackupToWebdav(url: String, user: String, pass: String, onResult: (Result<String>) -> Unit) {
         viewModelScope.launch {
             saveWebdavConfig(url, user, pass)
-            val json = getBackupJson()
-            val res = com.example.data.backup.BackupManager.uploadToWebdav(url, user, pass, json)
+            val passphrase = getBackupPassphrase()
+            if (passphrase.isBlank()) {
+                val error = Exception("Сначала задайте пароль шифрования бэкапа")
+                _userMessage.emit(error.message ?: "Ошибка WebDAV")
+                onResult(Result.failure(error))
+                return@launch
+            }
+            val encrypted = BackupCrypto.encrypt(getBackupJson(), passphrase)
+            val res = com.example.data.backup.BackupManager.uploadToWebdav(url, user, pass, encrypted)
             if (res.isSuccess) {
                 _userMessage.emit("Резервная копия выгружена на WebDAV")
             } else {
@@ -304,7 +337,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             saveWebdavConfig(url, user, pass)
             val res = com.example.data.backup.BackupManager.downloadFromWebdav(url, user, pass)
             if (res.isSuccess) {
-                restoreBackup(res.getOrThrow(), onResult)
+                val content = res.getOrThrow()
+                val json = if (BackupCrypto.isEncryptedBackup(content)) {
+                    val decrypted = BackupCrypto.decrypt(content, getBackupPassphrase())
+                    if (decrypted.isFailure) {
+                        val error = decrypted.exceptionOrNull() ?: Exception("Неверный пароль бэкапа")
+                        _userMessage.emit(error.message ?: "Ошибка расшифровки")
+                        onResult(Result.failure(error))
+                        return@launch
+                    }
+                    decrypted.getOrThrow()
+                } else {
+                    content
+                }
+                restoreBackup(json, onResult)
             } else {
                 val error = res.exceptionOrNull() ?: Exception("Не удалось загрузить с WebDAV")
                 _userMessage.emit(error.message ?: "Ошибка WebDAV")
@@ -396,6 +442,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         com.example.ui.web.ServerWebViewStore.setAutoCloseSponsorAds(_autoCloseSponsorAds.value)
         viewModelScope.launch {
+            repository.encryptLegacySecrets()
             repository.initDefaultDataIfNeeded()
             updateLanIp()
             kotlinx.coroutines.delay(2000)
@@ -506,6 +553,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectServer(server: ServerEntity, context: Context? = null) {
         _selectedServer.value = server
+        com.example.ui.web.ServerWebViewStore.setActiveServer(server.id)
         val currentList = _openedServers.value
         val exists = currentList.any { it.id == server.id }
         if (!exists) {
@@ -544,6 +592,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 selectServer(nextServer, context)
             } else {
                 _selectedServer.value = null
+                com.example.ui.web.ServerWebViewStore.setActiveServer(null)
             }
         }
     }
@@ -553,6 +602,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             TunnelService.stopAll(context)
         }
         com.example.ui.web.ServerWebViewStore.destroyAll()
+        com.example.ui.web.ServerWebViewStore.setActiveServer(null)
         _openedServers.value = emptyList()
         _selectedServer.value = null
     }
@@ -678,7 +728,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun extendServerBilling(server: ServerEntity) {
+    fun extendServerBilling(server: ServerEntity, onDone: ((Long) -> Unit)? = null) {
         viewModelScope.launch {
             val newDueDateMs = com.example.data.billing.BillingManager.addPeriod(server)
             val updated = server.copy(billingLastPaidDate = newDueDateMs)
@@ -686,8 +736,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (_selectedServer.value?.id == server.id) {
                 _selectedServer.value = updated
             }
-            val dateStr = com.example.data.billing.BillingManager.dateFormat.format(newDueDateMs)
+            val dateStr = com.example.data.billing.BillingManager.dateFormat.format(
+                java.time.Instant.ofEpochMilli(newDueDateMs).atZone(java.time.ZoneId.systemDefault())
+            )
             _userMessage.emit("Оплата «${server.name}» продлена до $dateStr")
+            onDone?.invoke(newDueDateMs)
+        }
+    }
+
+    fun setServerBillingLastPaid(server: ServerEntity, value: Long) {
+        viewModelScope.launch {
+            val updated = server.copy(billingLastPaidDate = value)
+            repository.saveServer(updated)
+            if (_selectedServer.value?.id == server.id) {
+                _selectedServer.value = updated
+            }
         }
     }
 
@@ -698,6 +761,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _selectedServer.value = servers.value.firstOrNull { it.id != server.id }
             }
         }
+    }
+
+    fun restoreDeletedServer(server: ServerEntity) {
+        viewModelScope.launch {
+            repository.restoreServer(server)
+        }
+    }
+
+    fun clearSelectedServer() {
+        _selectedServer.value = null
     }
 
     fun setDefaultServer(server: ServerEntity) {

@@ -16,8 +16,8 @@ android {
     applicationId = "com.threex.manager"
     minSdk = 24
     targetSdk = 36
-    val vCode = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: 58
-    val vName = (project.findProperty("versionName") as? String) ?: "1.2.7"
+    val vCode = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: 60
+    val vName = (project.findProperty("versionName") as? String) ?: "1.2.8"
     versionCode = vCode
     versionName = vName
 
@@ -53,6 +53,7 @@ android {
     debug { signingConfig = signingConfigs.getByName("debugConfig") }
   }
   compileOptions {
+    isCoreLibraryDesugaringEnabled = true
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
   }
@@ -145,4 +146,5 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
+  coreLibraryDesugaring(libs.desugar.jdk.libs)
 }
