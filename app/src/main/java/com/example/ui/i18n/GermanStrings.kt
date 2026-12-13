@@ -9,7 +9,6 @@ object GermanStrings : Strings by EnglishStrings {
     override val sortAlphabetical = "Alphabetisch"
     override val sortNewest = "Neueste"
 
-    override val tunnelBannerPrefix = "Tunnel: "
     override val disconnectButton = "Trennen"
     override val stopShort = "Stopp"
 
@@ -17,11 +16,7 @@ object GermanStrings : Strings by EnglishStrings {
     override val noServersSubtitle = "Tippen Sie unten rechts auf „+“, um ein 3x-ui-Panel per Link hinzuzufügen"
 
     override val tunnelOnBadge = "Tunnel AN"
-    override val autoForwardBadge = "Auto-Weiterleitung"
-    override val sshTunnelBadge = "SSH-Tunnel"
-    override val sshForwardRoute: (String) -> String = { name -> "SSH-Weiterleitung ➔ $name" }
 
-    override val actionOpen = "Öffnen"
     override val actionEdit = "Bearbeiten"
     override val actionDelete = "Löschen"
 
@@ -58,13 +53,6 @@ object GermanStrings : Strings by EnglishStrings {
     override val billingSectionHeader = "Server-Verlängerung & Abrechnung"
     override val billingSectionSub = "Zahlungserinnerungen und Guthaben über API"
     override val billingTypeNone = "Deaktiviert"
-    override val billingTypeMonthlyDay = "Tag im Monat"
-    override val billingTypeInterval = "Zyklus (Tage)"
-    override val billingTypeTimeweb = "Timeweb Cloud API"
-    override val billingTypeSelectel = "Selectel API"
-    override val billingTypeBeget = "Beget API"
-    override val billingDayLabel = "Zahlungstag im Monat (1-31)"
-    override val billingDayHint = "Das Datum verschiebt sich bei 30/31-Tage-Monaten nicht (z. B. immer am 4.)"
     override val billingIntervalLabel = "Zahlungsintervall (Tage)"
     override val billingIntervalHint = "Zum Beispiel 30 oder 31 Tage"
     override val billingTimewebTokenLabel = "Timeweb Cloud API-Token"
@@ -75,18 +63,11 @@ object GermanStrings : Strings by EnglishStrings {
     override val billingCheckApiBtn = "API prüfen"
     override val billingCheckingApi = "Prüfe..."
     override val billingRefreshTooltip = "Guthaben aktualisieren"
-    override val btnExtendBilling = "+1 Monat"
-    override val msgBillingExtended: (String, String) -> String = { name, date ->
-        "Zahlung für „$name“ verlängert bis $date"
-    }
-    override val nextPaymentDateLabel = "Nächster Zahlungstermin:"
-    override val btnResetToAuto = "Automatisch berechnen"
     override val btnReset = "Zurücksetzen"
     override val autoFromCurrentDate = "Ab heutigem Datum (auto)"
     override val cycleStartLabel = "Zyklusstart:"
     override val calendarLabel = "Kalender"
 
-    override val billingNotifSectionHeader = "Server-Zahlungserinnerungen"
     override val billingNotifToggleLabel = "Zahlungserinnerungen"
     override val billingNotifToggleSub = "In der Android-Statusleiste benachrichtigen, wenn die Fälligkeit naht"
     override val billingNotifDaysLabel = "Erinnern vor Fälligkeit:"
@@ -95,9 +76,6 @@ object GermanStrings : Strings by EnglishStrings {
     override val billingNotifDay1 = "1 Tag"
     override val billingNotifPermissionDenied = "Benachrichtigungsberechtigung wurde nicht erteilt"
 
-    override val apiAutoRefreshToggleLabel = "API-Guthaben automatisch aktualisieren"
-    override val apiAutoRefreshToggleSub = "Timeweb-, Selectel- und Beget-Guthaben regelmäßig prüfen"
-    override val apiAutoRefreshIntervalLabel = "Prüfintervall (min. 2 Stunden):"
 
     override val autoCloseSponsorAdsToggleLabel = "Panel-Werbung automatisch schließen"
     override val autoCloseSponsorAdsToggleSub = "Sponsoren-Banner und -Popups im 3x-ui-Panel automatisch ausblenden und schließen"
@@ -113,21 +91,13 @@ object GermanStrings : Strings by EnglishStrings {
     override val deleteServerDialogTitle = "Server löschen?"
     override val deleteServerDialogText: (String) -> String = { name -> "„$name“ aus der Liste löschen?" }
 
-    override val noPanelSelectedTitle = "Kein Panel ausgewählt"
-    override val noPanelSelectedSubtitle = "Wählen Sie ein Panel aus der Serverliste"
-    override val btnToServers = "Zur Serverliste"
     override val desktopModeTooltip = "Desktop-Modus"
     override val mobileModeTooltip = "Mobilmodus"
     override val reloadTooltip = "Neu laden"
-    override val tunnelConnectingStatus = "SSH-Tunnel wird verbunden..."
-    override val tunnelActiveBanner: (Int) -> String = { port -> "SSH-Tunnel aktiv (: $port)" }
-    override val tunnelFailedStatus = "SSH-Tunnel konnte nicht aufgebaut werden"
-    override val btnRetryConnection = "Erneut verbinden"
 
     override val settingsTitle = "Einstellungen"
     override val tabGeneral = "Allgemein"
     override val tabBackup = "Backup"
-    override val tabAbout = "Über"
 
     override val themeTitle = "Design"
     override val themeDark = "Dunkel"
@@ -137,7 +107,6 @@ object GermanStrings : Strings by EnglishStrings {
     override val languageTitle = "Sprache der Oberfläche"
 
     override val maskIpTitle = "IP-Adressen maskieren"
-    override val maskIpDescription = "Teil der IP durch Sternchen ersetzen (194.87.***.***)"
 
     override val tunnelPolicyTitle = "Richtlinie zum Schließen des SSH-Tunnels"
     override val policyPanelExitTitle = "Beim Verlassen des Panels schließen"
@@ -147,9 +116,6 @@ object GermanStrings : Strings by EnglishStrings {
     override val policyNeverTitle = "Im Hintergrund weiterlaufen lassen"
     override val policyNeverDesc = "Der Tunnel läuft bis zum manuellen Stoppen"
 
-    override val activeTunnelCardTitle = "Hintergrund-Tunnel aktiv"
-    override val activeTunnelCardDesc = "Port-Weiterleitung läuft im Hintergrund"
-    override val btnStopTunnel = "Tunnel stoppen"
 
     override val localBackupTitle = "Lokales Backup (JSON)"
     override val localBackupDesc = "Konfiguration aller Server exportieren oder importieren"
@@ -172,19 +138,13 @@ object GermanStrings : Strings by EnglishStrings {
     override val webdavPassField = "Passwort (App-Token)"
     override val btnUpload = "Hochladen"
     override val btnDownload = "Herunterladen"
-    override val webdavHint = "Für Yandex Disk: https://webdav.yandex.ru und App-Passwort aus der Yandex ID"
     override val urlRequired = "URL erforderlich"
 
     override val versionPrefix = "Version"
     override val btnCheckUpdates = "Nach Updates suchen"
-    override val btnCheckingUpdates = "Prüfe..."
     override val changelogTitle = "Änderungsverlauf"
-    override val btnGitHub = "GitHub-Seite"
 
     override val updateAvailableTitle = "Update verfügbar!"
-    override val updateAvailableText: (String, String) -> String = { current, latest ->
-        "Version $latest ist verfügbar (aktuell: $current). Jetzt herunterladen und installieren?"
-    }
     override val btnDownloadInstall = "Herunterladen & installieren"
     override val btnDownloadBrowser = "Im Browser herunterladen"
     override val btnLater = "Später"
@@ -194,10 +154,7 @@ object GermanStrings : Strings by EnglishStrings {
     override val panelCurrentVersionLabel = "Auf dem Server installiert"
     override val panelLatestVersionLabel = "Neueste auf GitHub"
     override val panelServerLabel = "Server"
-    override val panelUpdateCommandTitle = "Update-Befehl auf dem Server"
     override val btnOpenGitHubReleases = "GitHub Releases öffnen"
-    override val btnCopyCommand = "Befehl kopieren"
-    override val msgCommandCopied = "Update-Befehl kopiert"
 
     override val openTabsTitle = "Geöffnete Panels"
     override val openTabsCount: (Int) -> String = { count -> "Geöffnete Tabs: $count" }
@@ -210,12 +167,8 @@ object GermanStrings : Strings by EnglishStrings {
     override val selectServerHint = "Wählen Sie links einen Server, um sein Panel zu öffnen"
 
     override val msgServerSaved: (String) -> String = { name -> "Server „$name“ gespeichert" }
-    override val msgServerDeleted: (String) -> String = { name -> "Server „$name“ gelöscht" }
     override val undo = "Rückgängig"
     override val billingExtended: (String) -> String = { date -> "Zahlung verlängert bis $date" }
     override val serverDeleted: (String) -> String = { name -> "Server „$name“ gelöscht" }
     override val msgBackupRestored: (Int) -> String = { count -> "Server wiederhergestellt: $count" }
-    override val msgWebdavSuccess = "Backup auf WebDAV hochgeladen"
-    override val msgUpToDate: (String) -> String = { version -> "Sie haben die neueste Version ($version)" }
-    override val msgUpdateAvailable: (String) -> String = { version -> "Update verfügbar: $version" }
 }

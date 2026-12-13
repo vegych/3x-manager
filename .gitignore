@@ -18,5 +18,8 @@ local.properties
 .build-outputs/
 release-artifacts/
 artifacts/
-.aistudio/artifacts/
-
+.aistudio/
+preview/
+*.log
+debug.keystore
+debug.keystore.base64

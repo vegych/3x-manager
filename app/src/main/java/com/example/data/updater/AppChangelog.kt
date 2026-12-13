@@ -24,6 +24,25 @@ data class ChangelogEntry(
 object AppChangelog {
     val history = listOf(
         ChangelogEntry(
+            version = "v1.2.10",
+            date = "Декабрь 2026",
+            releaseType = ReleaseType.IMPROVEMENT,
+            summary = "Чистка кода: удалены неиспользуемые экраны, демо-заглушки, строки и зависимости",
+            categories = listOf(
+                ChangelogCategory(
+                    title = "🧹 Чистка",
+                    items = listOf(
+                        "Удалены неиспользуемые экраны (LAN, порт-форвардинг, старый дашборд)",
+                        "Убрана загрузка статуса и инбаундов, которую не показывал ни один экран",
+                        "Удалены демо-заглушки с фейковыми данными при ошибке подключения",
+                        "Убраны 43 неиспользуемые строки из всех 6 языков",
+                        "Удалены Firebase, Play Services Auth, Navigation, Retrofit, Moshi и ZXing",
+                        "Удалены служебные файлы, мёртвые параметры и импорты"
+                    )
+                )
+            )
+        ),
+        ChangelogEntry(
             version = "v1.2.9",
             date = "Декабрь 2026",
             releaseType = ReleaseType.IMPROVEMENT,

@@ -1,7 +1,5 @@
 package com.example.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -36,17 +34,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.FolderShared
@@ -58,7 +51,6 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SettingsBrightness
 import androidx.compose.material.icons.filled.Share
@@ -69,7 +61,6 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -140,7 +131,6 @@ import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.AppAccents
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.MintSecondary
-import com.example.ui.theme.RedAccent
 import com.example.ui.viewmodel.AppThemeMode
 import com.example.ui.viewmodel.MainViewModel
 import com.example.data.backup.BackupCrypto
@@ -190,8 +180,6 @@ fun MainAppScreen(
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
     val isDownloadingUpdate by viewModel.isDownloadingUpdate.collectAsStateWithLifecycle()
     val downloadProgress by viewModel.downloadProgress.collectAsStateWithLifecycle()
-    val apiAutoRefreshEnabled by viewModel.apiAutoRefreshEnabled.collectAsStateWithLifecycle()
-    val apiAutoRefreshIntervalHours by viewModel.apiAutoRefreshIntervalHours.collectAsStateWithLifecycle()
 
     // Theme-aware accents keep status chips readable in the light theme too.
     val accentRed = AppAccents.red
@@ -352,7 +340,7 @@ fun MainAppScreen(
                             IconButton(onClick = { viewModel.toggleMaskIp() }) {
                                 Icon(
                                     imageVector = if (maskIp) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (maskIp) strings.maskIpTitle else strings.maskIpTitle,
+                                    contentDescription = strings.maskIpTitle,
                                     tint = if (maskIp) CyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -394,7 +382,6 @@ fun MainAppScreen(
                                 sortMode = sortMode,
                                 strings = strings,
                                 onSortModeChange = { viewModel.setSortMode(it) },
-                                onStopTunnel = { viewModel.stopAllTunnels(context) },
                                 onSelectServer = { server ->
                                     viewModel.openServerTab(server, context)
                                     webPanelUrl = server.getEffectiveUrl()
@@ -496,7 +483,6 @@ fun MainAppScreen(
                             sortMode = sortMode,
                             strings = strings,
                             onSortModeChange = { viewModel.setSortMode(it) },
-                            onStopTunnel = { viewModel.stopAllTunnels(context) },
                             onSelectServer = { server ->
                                 viewModel.openServerTab(server, context)
                                 webPanelUrl = server.getEffectiveUrl()
@@ -628,7 +614,6 @@ fun MainAppScreen(
             currentTheme = themeMode,
             currentLanguage = appLanguage,
             strings = strings,
-            tunnelState = tunnelState,
             billingNotificationsEnabled = billingNotificationsEnabled,
             billingNotificationDays = billingNotificationDays,
             onToggleBillingNotifications = { enabled -> viewModel.setBillingNotificationsEnabled(enabled, context) },
@@ -636,7 +621,6 @@ fun MainAppScreen(
             onSelectPolicy = { policy -> viewModel.setClosePolicy(policy) },
             onSelectTheme = { mode -> viewModel.setThemeMode(mode) },
             onSelectLanguage = { lang -> viewModel.setAppLanguage(lang) },
-            onStopTunnel = { viewModel.stopTunnel(context) },
             onOpenUpdateDialog = {
                 showSettingsDialog = false
                 showUpdateDialog = true
@@ -1096,7 +1080,6 @@ fun SettingsDialog(
     currentTheme: AppThemeMode,
     currentLanguage: AppLanguage = AppLanguage.SYSTEM,
     strings: Strings = RussianStrings,
-    tunnelState: com.example.service.ActiveTunnelState,
     billingNotificationsEnabled: Boolean = false,
     billingNotificationDays: Set<Int> = setOf(7, 3, 1),
     onToggleBillingNotifications: (Boolean) -> Unit = {},
@@ -1104,7 +1087,6 @@ fun SettingsDialog(
     onSelectPolicy: (TunnelClosePolicy) -> Unit,
     onSelectTheme: (AppThemeMode) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
-    onStopTunnel: () -> Unit,
     onOpenUpdateDialog: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
@@ -1126,8 +1108,6 @@ fun SettingsDialog(
     }
 
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
-    val apiAutoRefreshEnabled by viewModel.apiAutoRefreshEnabled.collectAsStateWithLifecycle()
-    val apiAutoRefreshIntervalHours by viewModel.apiAutoRefreshIntervalHours.collectAsStateWithLifecycle()
     val autoCloseSponsorAds by viewModel.autoCloseSponsorAds.collectAsStateWithLifecycle()
     var showChangelogDialog by remember { mutableStateOf(false) }
 

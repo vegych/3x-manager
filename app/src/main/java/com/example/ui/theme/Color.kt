@@ -17,14 +17,12 @@ val RedAccent = Color(0xFFFF4D4F)           // 3x-ui Danger / Offline Red
 val SlateBackgroundDark = Color(0xFF0E141E) // 3x-ui Deep Background
 val SlateSurfaceDark = Color(0xFF161E2C)    // 3x-ui Card / Panel Surface
 val SlateSurfaceVariantDark = Color(0xFF1F293B) // 3x-ui Table & Sub-container
-val SlateCardDark = Color(0xFF161E2C)
 val BorderColorDark = Color(0xFF253247)     // 3x-ui Subtle Card Borders
 
 // Light Theme Equivalents
 val SlateBackgroundLight = Color(0xFFF0F2F5)
 val SlateSurfaceLight = Color(0xFFFFFFFF)
 val SlateSurfaceVariantLight = Color(0xFFF5F7FA)
-val SlateCardLight = Color(0xFFFFFFFF)
 
 // Text Colors
 val TextPrimaryDark = Color(0xFFFFFFFF)
