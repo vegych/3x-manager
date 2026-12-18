@@ -1,187 +1,157 @@
-# 3x manager 🚀
+# 3x manager
 
 <div align="center">
 
-[![Language: English](https://img.shields.io/badge/Language-English-blue.svg)](#-english)
-[![Language: Русский](https://img.shields.io/badge/Language-Русский-red.svg)](#-russian)
+[![Language: English](https://img.shields.io/badge/Language-English-blue.svg)](#english)
+[![Language: Русский](https://img.shields.io/badge/Language-Русский-red.svg)](#russian)
 [![Platform: Android](https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024%2B)-green.svg)](https://developer.android.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20(M3)-purple.svg)](https://developer.android.com/jetpack/compose)
 
-**Modern, ultra-fast, and secure Android client for managing 3x-ui (Xray/V2Ray) panels with built-in automated SSH tunneling.**
+Android app for managing 3x-ui (Xray/V2Ray) panels, including panels that listen only on `127.0.0.1` and are reachable through SSH.
 
-[English](#-english) • [Русский](#-russian)
+[English](#english) • [Русский](#russian)
 
 </div>
 
 ---
 
 <a name="english"></a>
-## 🇬🇧 English
+## English
 
-### Overview
-**3x manager** is an open-source Android application designed for system administrators and power users managing **3x-ui** (X-UI / Xray / V2Ray) VPN panels. 
+3x manager is an open-source Android client for 3x-ui (X-UI / Xray / V2Ray) panels. It is built for setups where the panel is bound to `127.0.0.1` on a remote server and not exposed to the internet: the app opens an SSH tunnel with local port forwarding, loads the panel in an embedded browser, signs in with the saved credentials, and closes the tunnel according to the selected policy.
 
-It is tailored for hardened server setups where the 3x-ui web panel is bound strictly to `127.0.0.1` (localhost) and hidden behind SSH for maximum security. **3x manager** automatically establishes encrypted SSH port forwarding tunnels, connects to the web panel through an optimized embedded browser, and performs seamless one-click automated authentication.
+### What it can do
 
----
+**SSH tunnel**
+- Connects with a password or a private key (OpenSSH RSA, ECDSA, ED25519, with or without a passphrase).
+- Saves the server host key fingerprint on first connection and refuses to connect if the key changes later. The saved fingerprint can be reset in the server settings.
+- Keeps the tunnel in a foreground service with a wake lock.
+- Closes the tunnel when you leave the panel, when you exit the app, or only when you disconnect it manually.
 
-### ✨ Key Features
+**Web panel**
+- Opens the panel in a built-in WebView and fills in the login form.
+- Switches between desktop (1280px) and mobile layout.
+- Keeps multiple servers in a tab drawer on the right and preserves each WebView's state while switching.
+- Hides sponsor banners and overlays in the 3x-ui web interface.
+- Masks server IP addresses in the app bar with one tap.
 
-#### 🛡️ Automated SSH Tunneling & Port Forwarding
-- **Localhost Panel Access**: Connect to panels bound to `127.0.0.1` without exposing panel ports to the public Internet.
-- **SSH Key & Password Authentication**: Full support for OpenSSH RSA, ECDSA, ED25519 private keys (with or without passphrases) as well as password authentication.
-- **Intelligent Tunnel Lifecycles**:
-  - *Close on panel exit*: Disconnects as soon as you return to the server list.
-  - *Close on app exit*: Keeps the tunnel alive while navigating between panels and closes on app dismiss.
-  - *Keep in background*: Runs a continuous background tunnel until manually disconnected.
-- **Android Foreground Service**: Prevents system termination and maintains stable connection state.
+**Billing**
+- Tracks the next payment date for each server: a fixed day of the month or an interval in days.
+- Shows the remaining days on the server card.
+- Sends payment reminders through WorkManager even when the app is closed. The reminder days are configurable.
+- Checks balances through Timeweb Cloud, Selectel and Beget APIs, with a per-server refresh interval.
+- Marks the state with color: normal, 3 days or fewer, overdue.
 
-#### 📑 Multi-Tab Slide-Out Navigation Drawer (Right Side)
-- **Dynamic Tab Counter**: Appears automatically whenever at least one server is open.
-- **Seamless Switching**: Switch between multiple open server dashboards on the fly without exiting to the main menu.
-- **Tab Management**: Close individual server sessions or close all active tabs in 1 tap.
+**Backups**
+- Exports and imports server configurations as JSON.
+- Saves encrypted backups to WebDAV (Yandex Disk, Nextcloud, ownCloud or your own server) and can upload one automatically once a day, keeping the last two copies.
+- Protects backups with a passphrase (PBKDF2 + AES-GCM). Passwords, SSH keys, passphrases and API keys are encrypted in the local database with a key from Android Keystore.
 
-#### 🌐 Built-in 3x-ui Web Client
-- **One-Click Auto-Login**: Automatically fills credentials and signs into the 3x-ui dashboard.
-- **Desktop (1280px) & Mobile Modes**: Switch instantly between full desktop PC layout (with side navigation, charts, and table views) and mobile layout for all servers.
-- **Optimized WebView Engine**: Fast page load times, session cookie persistence, and smooth gesture navigation.
+**Interface and updates**
+- Russian, English, Spanish, French, German and Simplified Chinese, plus a system language option.
+- Dark, light and system themes.
+- Two-pane layout on tablets and in landscape orientation.
+- Undo for payment extension and server deletion.
+- Checks GitHub Releases and installs APK updates in the app. It also shows when the 3x-ui panel itself has a newer version.
 
-#### 👁️ Privacy & IP Masking
-- **One-Tap IP Concealment**: Instantly mask server IPs (e.g., `194.87.***.***`) in the top app bar to safely share screenshots or use in public.
-- **Zero-Distraction UI**: No intrusive toast popups when toggling privacy mode.
+### Tech stack
+- Kotlin, Jetpack Compose, Material 3
+- MVVM, Coroutines, StateFlow
+- Room (SQLite) with KSP, WorkManager
+- JSch for SSH
+- Android WebView, OkHttp
+- BouncyCastle for backup encryption
 
-#### ☁️ Backup & Cloud Sync
-- **WebDAV Cloud Backup**: Sync server configurations with Nextcloud, ownCloud, Yandex Disk, or personal WebDAV servers.
-- **Local JSON Export/Import**: Backup and restore configuration files locally or share via Android system share sheet.
+### Building from source
 
-#### ⚡ High Performance & Ergonomics
-- **60 / 120 FPS Fluid Scrolling**: Optimized Jetpack Compose lazy lists with zero layout lag and fast rendering.
-- **Multi-language Support**: Full English and Russian interface with auto system locale detection and in-app switcher.
-- **Material Design 3**: Dynamic themes (Dark, Light, System) with smooth transitions.
+Requires Android Studio Ladybug/Meerkat or newer, JDK 17 or 21, and Android SDK 36 (minSdk 24, Android 7.0+).
 
-#### 🔄 Auto-Updater
-- **In-App GitHub Releases Updates**: Check for new releases directly within the app and install updates with 1 tap.
-
----
-
-### 🛠️ Tech Stack
-- **Language**: Kotlin 2.0+
-- **UI Framework**: Jetpack Compose & Material 3
-- **Architecture**: MVVM + Clean Architecture, Coroutines & StateFlow
-- **Database**: Room (SQLite) with KSP
-- **SSH Engine**: JSch (Java Secure Channel) + Java NIO TCP Forwarder
-- **Networking**: Android WebView, CookieManager, OkHttp 4 (WebDAV client)
-
----
-
-### 🚀 Building from Source
-
-#### Prerequisites
-- Android Studio Ladybug / Meerkat (or newer)
-- JDK 17 or JDK 21
-- Android SDK 36 (Min SDK 24 — Android 7.0+)
-
-#### Build Commands
 ```bash
-# Clone the repository
 git clone https://github.com/vegych/3x-ui-manager.git
 cd 3x-ui-manager
 
-# Build Release APK
+# Build release APK
 ./gradlew assembleRelease
 
-# Run Unit Tests
+# Run unit tests
 ./gradlew testDebugUnitTest
 ```
-The resulting APK will be generated at:
-`app/build/outputs/apk/release/app-release.apk`
+
+The release APK is written to `app/build/outputs/apk/release/app-release.apk`.
+
+Release builds use `debug.keystore` from the repository root, or the keystore at `KEYSTORE_PATH` when that variable is set.
 
 ---
 
 <a name="russian"></a>
-## 🇷🇺 Русский
+## Русский
 
-### Описание
-**3x manager** — современное, сверхбыстрое и безопасное Android-приложение для управления серверами и веб-панелями **3x-ui** (X-UI / Xray / V2Ray) с встроенным автоматическим SSH-туннелированием.
+**3x manager** — открытый Android-клиент для панелей 3x-ui (X-UI / Xray / V2Ray). Он рассчитан на серверы, где панель слушает только `127.0.0.1` и закрыта от интернета: приложение поднимает SSH-туннель с пробросом порта, открывает панель во встроенном браузере, входит по сохранённым данным и закрывает туннель по выбранному правилу.
 
-Разработано специально для конфигураций с повышенными требованиями к безопасности, когда панель 3x-ui привязана исключительно к `127.0.0.1` (localhost) на удаленном сервере и закрыта от внешней сети. Приложение автоматически поднимает защищенный SSH-туннель (проброс портов), открывает панель во встроенном оптимизированном браузере и автоматически авторизуется в ней.
+### Что умеет
 
----
+**SSH-туннель**
+- Подключение по паролю или приватному ключу (OpenSSH RSA, ECDSA, ED25519, с passphrase или без).
+- При первом подключении запоминается отпечаток SSH-ключа сервера. Если ключ сменится, соединение не откроется; отпечаток можно сбросить в настройках сервера.
+- Туннель работает в foreground-сервисе с wake lock.
+- Правило закрытия выбирается в настройках: при выходе из панели, при выходе из приложения или только вручную.
 
-### ✨ Ключевые возможности
+**Веб-панель**
+- Открывается во встроенном WebView, логин и пароль подставляются в форму входа.
+- Переключатель между режимом ПК (1280px) и мобильным.
+- Несколько серверов можно держать открытыми в боковой шторке справа; состояние каждого WebView сохраняется при переключении.
+- Баннеры спонсоров и затемняющие окна в веб-интерфейсе 3x-ui скрываются автоматически.
+- IP-адреса серверов скрываются в шапке одним нажатием.
 
-#### 🛡️ Безопасность и SSH-туннелирование
-- **Доступ к локальным панелям (127.0.0.1)**: Подключение к панелям без необходимости открывать порт панели в глобальный интернет.
-- **Поддержка ключей и паролей**: Аутентификация по SSH Private Key (RSA, ECDSA, ED25519 с поддержкой passphrase) и паролю.
-- **Интеллектуальное управление туннелем**:
-  - *Закрывать при выходе из панели* — туннель выключается при возврате к списку серверов.
-  - *Закрывать при выходе из приложения* — туннель не обрывается при переходе между панелями.
-  - *Держать в фоне* — туннель работает постоянно до ручного отключения.
-- **Foreground Service**: Стабильная работа SSH-туннеля в фоне без выгрузки системой Android.
+**Оплата**
+- Для каждого сервера задаётся дата следующей оплаты: фиксированное число месяца или интервал в днях.
+- На карточке сервера видны оставшиеся дни.
+- Напоминания приходят через WorkManager, даже когда приложение закрыто; за сколько дней напоминать, выбирается в настройках.
+- Баланс проверяется через API Timeweb Cloud, Selectel и Beget; интервал обновления задаётся для каждого сервера.
+- Статус выделяется цветом: норма, осталось 3 дня или меньше, просрочка.
 
-#### 📑 Вкладки открытых серверов (Боковое меню)
-- **Счетчик открытых серверов**: Автоматически появляется в шапке при открытии хотя бы одного сервера.
-- **Быстрое переключение**: Удобный переход между открытыми панелями 3x-ui без необходимости возвращаться в общий список серверов.
-- **Управление сессиями**: Закрытие выбранных вкладок или завершение всех сессий в один клик.
+**Бэкапы**
+- Экспорт и импорт настроек серверов в JSON.
+- Шифрованные бэкапы на WebDAV (Яндекс Диск, Nextcloud, ownCloud или свой сервер). Автобэкап можно включить: он делается раз в сутки, хранятся две последние копии.
+- Бэкап шифруется парольной фразой (PBKDF2 + AES-GCM). Пароли, SSH-ключи, passphrase и API-ключи хранятся в локальной базе в зашифрованном виде; ключ шифрования — в Android Keystore.
 
-#### 🌐 Встроенный веб-клиент 3x-ui
-- **Авторизация в один клик (Auto-login)**: Автоматическая подстановка логина и пароля в форму входа 3x-ui.
-- **Режимы ПК (1280px) и Мобильный**:
-  - Полноэкранный режим ПК (1280px) с развернутым левым сайдбаром, верхним меню и графиками нагрузки.
-  - Адаптивный мобильный режим для небольших экранов.
-  - Доступно для всех серверов (как с туннелем, так и при прямом подключении).
-- **Умная навигация**: Поддержка системных жестов «Назад», быстрое обновление страницы и безопасное управление сессионными Cookie.
+**Интерфейс и обновления**
+- Русский, английский, испанский, французский, немецкий и упрощённый китайский языки; можно выбрать системный.
+- Тёмная, светлая и системная темы.
+- На планшетах и в ландшафте список серверов и панель открываются рядом.
+- Продление оплаты и удаление сервера можно отменить.
+- Приложение проверяет GitHub Releases и устанавливает APK-обновления само. Если у панели 3x-ui вышла новая версия, это тоже видно в приложении.
 
-#### 👁️ Приватность (Скрытие IP)
-- Быстрое скрытие IP-адресов серверов в 1 клик через иконку в шапке приложения (например, `194.87.***.***` для защиты от посторонних глаз и скриншотов).
-- Бесшумное переключение без всплывающих уведомлений.
+### Стек
+- Kotlin, Jetpack Compose, Material 3
+- MVVM, Coroutines, StateFlow
+- Room (SQLite) с KSP, WorkManager
+- JSch для SSH
+- Android WebView, OkHttp
+- BouncyCastle для шифрования бэкапов
 
-#### ☁️ Резервное копирование и синхронизация
-- **Облако WebDAV**: Поддержка Яндекс Диска, Nextcloud, ownCloud или персональных серверов.
-- **Локальный файл JSON**: Экспорт и импорт бэкапов в память устройства или через системное меню «Поделиться».
+### Сборка
 
-#### ⚡ Высокая производительность и дизайн
-- **Плавный скролл 60 / 120 FPS**: Оптимизированный рендеринг списков Jetpack Compose без задержек.
-- **Мультиязычность**: Полная поддержка русского и английского языков с возможностью выбора в настройках.
-- **Material Design 3**: Поддержка тем (Темная, Светлая, Системная).
+Нужны Android Studio Ladybug/Meerkat или новее, JDK 17 или 21 и Android SDK 36 (minSdk 24, Android 7.0+).
 
-#### 🔄 Автообновление
-- Проверка новых релизов с GitHub Releases прямо в приложении и установка в 1 клик.
-
----
-
-### 🛠️ Стек технологий
-- **Язык**: Kotlin 2.0+
-- **UI**: Jetpack Compose, Material 3
-- **Архитектура**: MVVM, Clean Architecture, StateFlow, Coroutines
-- **База данных**: Room (SQLite) + KSP
-- **SSH Туннель**: JSch (Java Secure Channel) + Java NIO TCP Forwarder
-- **Сеть / Web**: Android WebView, CookieManager, OkHttp 4 (WebDAV)
-
----
-
-### 🚀 Сборка проекта
-
-#### Требования
-- Android Studio Ladybug / Meerkat или новее
-- JDK 17 или JDK 21
-- Android SDK 36 (Min SDK 24 — Android 7.0+)
-
-#### Команды Gradle
 ```bash
-# Клонировать репозиторий
 git clone https://github.com/vegych/3x-ui-manager.git
 cd 3x-ui-manager
 
-# Сборка релизного APK
+# Сборка release APK
 ./gradlew assembleRelease
 
-# Запуск тестов
+# Запуск unit-тестов
 ./gradlew testDebugUnitTest
 ```
 
+Release-APK появится в `app/build/outputs/apk/release/app-release.apk`.
+
+Для подписи release используется `debug.keystore` из корня проекта или keystore по пути из переменной `KEYSTORE_PATH`.
+
 ---
 
-## 📄 License / Лицензия
-Distributed under the [MIT License](LICENSE). / Распространяется под лицензией [MIT](LICENSE).
+## Лицензия
+
+MIT. См. [LICENSE](LICENSE).

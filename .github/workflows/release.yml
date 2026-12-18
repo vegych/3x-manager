@@ -85,12 +85,12 @@ jobs:
       - name: Generate Automatic Changelog
         run: |
           PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
-          echo "## 🚀 Релиз 3x manager v${{ env.VERSION_NAME }}" > RELEASE_CHANGELOG.md
+          echo "## Релиз 3x manager v${{ env.VERSION_NAME }}" > RELEASE_CHANGELOG.md
           echo "" >> RELEASE_CHANGELOG.md
           if [ -f CHANGELOG.md ]; then
             awk '/^## \[/ {if (count++) exit} {if (count) print}' CHANGELOG.md >> RELEASE_CHANGELOG.md
           else
-            echo "### 📝 Что нового в этом обновлении:" >> RELEASE_CHANGELOG.md
+            echo "### Что нового" >> RELEASE_CHANGELOG.md
             if [ -n "$PREV_TAG" ]; then
               git log ${PREV_TAG}..HEAD --pretty=format:"* %s" --no-merges >> RELEASE_CHANGELOG.md
             else
@@ -100,8 +100,8 @@ jobs:
           echo "" >> RELEASE_CHANGELOG.md
           echo "" >> RELEASE_CHANGELOG.md
           echo "---" >> RELEASE_CHANGELOG.md
-          echo "### 📦 Скачать файл:" >> RELEASE_CHANGELOG.md
-          echo "- **3x-manager-v${{ env.VERSION_NAME }}.apk** (установочный пакет версии v${{ env.VERSION_NAME }})" >> RELEASE_CHANGELOG.md
+          echo "### Скачать" >> RELEASE_CHANGELOG.md
+          echo "- 3x-manager-v${{ env.VERSION_NAME }}.apk — APK версии v${{ env.VERSION_NAME }}" >> RELEASE_CHANGELOG.md
 
       - name: Create or Update GitHub Release
         uses: softprops/action-gh-release@v2
