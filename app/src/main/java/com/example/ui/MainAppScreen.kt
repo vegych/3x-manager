@@ -14,6 +14,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -198,165 +199,112 @@ fun MainAppScreen(
         Scaffold(
             topBar = {
                 if (currentScreen == ScreenState.SERVERS) {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = strings.appName,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
-                                letterSpacing = (-0.5).sp
-                            )
-                        },
-                        actions = {
-                            // Кнопка открытых вкладок серверов (на правой стороне)
-                            if (openedServers.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { isTabsDrawerOpen = true }
-                                ) {
-                                    BadgedBox(
-                                        badge = {
-                                            Badge(
-                                                containerColor = CyanPrimary,
-                                                contentColor = Color.Black
-                                            ) {
-                                                Text(
-                                                    text = "${openedServers.size}",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                    ) {
+                        TopAppBar(
+                            title = {
+                                Text(
+                                    text = strings.appName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp,
+                                    letterSpacing = (-0.5).sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            actions = {
+                                // Кнопка открытых вкладок серверов (на правой стороне)
+                                if (openedServers.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { isTabsDrawerOpen = true }
+                                    ) {
+                                        BadgedBox(
+                                            badge = {
+                                                Badge(
+                                                    containerColor = CyanPrimary,
+                                                    contentColor = Color.Black
+                                                ) {
+                                                    Text(
+                                                        text = "${openedServers.size}",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
                                             }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Layers,
+                                                contentDescription = strings.openTabsDrawerTooltip,
+                                                tint = CyanPrimary
+                                            )
                                         }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Layers,
-                                            contentDescription = strings.openTabsDrawerTooltip,
-                                            tint = CyanPrimary
-                                        )
                                     }
                                 }
-                            }
 
-                            // Компактная кнопка отключения туннелей прямо в основном меню
-                            if (tunnelState.isRunning) {
-                                Surface(
-                                    onClick = { viewModel.stopAllTunnels(context) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = accentRed.copy(alpha = 0.15f),
-                                    border = BorderStroke(1.dp, accentRed.copy(alpha = 0.45f)),
-                                    modifier = Modifier.padding(end = 4.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                                .background(MintSecondary)
-                                        )
-                                        Spacer(modifier = Modifier.width(5.dp))
-                                        Icon(
-                                            imageVector = Icons.Default.PowerSettingsNew,
-                                            contentDescription = strings.disconnectButton,
-                                            tint = accentRed,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = strings.stopShort,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = accentRed,
-                                            fontSize = 12.sp
-                                        )
-                                    }
+                                IconButton(onClick = { viewModel.toggleMaskIp() }) {
+                                    Icon(
+                                        imageVector = if (maskIp) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = strings.maskIpTitle,
+                                        tint = if (maskIp) CyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-                            }
 
-                            // Кнопка новой версии ПАНЕЛИ 3x-ui (размещена СЛЕВА от версии обновления приложения)
-                            if (panelUpdateInfo?.hasUpdate == true) {
-                                Surface(
-                                    onClick = { showPanelUpdateDialog = true },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = accentAmber.copy(alpha = 0.18f),
-                                    border = BorderStroke(1.dp, accentAmber.copy(alpha = 0.65f)),
-                                    modifier = Modifier.padding(end = 4.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Dns,
-                                            contentDescription = null,
-                                            tint = accentAmber,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = strings.panelUpdateBadge(panelUpdateInfo?.latestVersion ?: ""),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = accentAmber,
-                                            fontSize = 12.sp
-                                        )
-                                    }
+                                IconButton(onClick = { showSettingsDialog = true }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = strings.settingsTitle
+                                    )
                                 }
-                            }
-
-                            // Кнопка новой версии (размещена слева от глаза скрытия IP)
-                            if (updateInfo?.hasUpdate == true) {
-                                Surface(
-                                    onClick = { showUpdateDialog = true },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = accentBlue.copy(alpha = 0.18f),
-                                    border = BorderStroke(1.dp, accentBlue.copy(alpha = 0.65f)),
-                                    modifier = Modifier.padding(end = 4.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.CloudDownload,
-                                            contentDescription = null,
-                                            tint = accentBlue,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = updateInfo?.latestVersion ?: "",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = accentBlue,
-                                            fontSize = 12.sp
-                                        )
-                                    }
-                                }
-                            }
-
-                            IconButton(onClick = { viewModel.toggleMaskIp() }) {
-                                Icon(
-                                    imageVector = if (maskIp) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = strings.maskIpTitle,
-                                    tint = if (maskIp) CyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            IconButton(onClick = { showSettingsDialog = true }) {
-                                Icon(
-                                    imageVector = Icons.Default.Settings,
-                                    contentDescription = strings.settingsTitle
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            titleContentColor = MaterialTheme.colorScheme.onSurface
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                titleContentColor = MaterialTheme.colorScheme.onSurface
+                            )
                         )
-                    )
+
+                        val panelUpdateVersion = panelUpdateInfo?.latestVersion?.takeIf { panelUpdateInfo?.hasUpdate == true }
+                        val appUpdateVersion = updateInfo?.latestVersion?.takeIf { updateInfo?.hasUpdate == true }
+                        if (tunnelState.isRunning || panelUpdateVersion != null || appUpdateVersion != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (tunnelState.isRunning) {
+                                    TopBarStatusChip(
+                                        text = strings.disconnectButton,
+                                        color = accentRed,
+                                        onClick = { viewModel.stopAllTunnels(context) },
+                                        showGreenDot = true,
+                                        icon = Icons.Default.PowerSettingsNew
+                                    )
+                                }
+                                if (panelUpdateVersion != null) {
+                                    TopBarStatusChip(
+                                        text = strings.panelUpdateBadge(panelUpdateVersion),
+                                        color = accentAmber,
+                                        onClick = { showPanelUpdateDialog = true },
+                                        icon = Icons.Default.Dns
+                                    )
+                                }
+                                if (appUpdateVersion != null) {
+                                    TopBarStatusChip(
+                                        text = appUpdateVersion,
+                                        color = accentBlue,
+                                        onClick = { showUpdateDialog = true },
+                                        icon = Icons.Default.CloudDownload
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -2140,6 +2088,55 @@ fun ChangelogCardContent(entry: com.example.data.updater.ChangelogEntry) {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TopBarStatusChip(
+    text: String,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showGreenDot: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = color.copy(alpha = 0.15f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.45f)),
+        modifier = modifier
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            if (showGreenDot) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(MintSecondary)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = color,
+                fontSize = 12.sp
+            )
         }
     }
 }

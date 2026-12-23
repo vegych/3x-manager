@@ -20,7 +20,6 @@ interface Strings {
     val sortNewest: String
 
     val disconnectButton: String
-    val stopShort: String
 
     val noServersTitle: String
     val noServersSubtitle: String
@@ -201,7 +200,6 @@ object RussianStrings : Strings {
     override val sortNewest = "По дате"
 
     override val disconnectButton = "Отключить"
-    override val stopShort = "Откл."
 
     override val noServersTitle = "Нет сохраненных серверов"
     override val noServersSubtitle = "Нажмите «+» справа снизу, чтобы добавить панель 3x-ui по ссылке"
@@ -374,7 +372,6 @@ object EnglishStrings : Strings {
     override val sortNewest = "Newest"
 
     override val disconnectButton = "Disconnect"
-    override val stopShort = "Stop"
 
     override val noServersTitle = "No saved servers"
     override val noServersSubtitle = "Tap '+' at the bottom right to add a 3x-ui panel via link"

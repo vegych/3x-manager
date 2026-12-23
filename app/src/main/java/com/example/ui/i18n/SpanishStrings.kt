@@ -10,7 +10,6 @@ object SpanishStrings : Strings by EnglishStrings {
     override val sortNewest = "Recientes"
 
     override val disconnectButton = "Desconectar"
-    override val stopShort = "Parar"
 
     override val noServersTitle = "No hay servidores guardados"
     override val noServersSubtitle = "Pulsa «+» abajo a la derecha para añadir un panel 3x-ui mediante un enlace"

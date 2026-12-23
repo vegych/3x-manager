@@ -8,7 +8,6 @@ object ChineseStrings : Strings by EnglishStrings {
     override val sortNewest = "最新"
 
     override val disconnectButton = "断开"
-    override val stopShort = "停止"
 
     override val noServersTitle = "没有已保存的服务器"
     override val noServersSubtitle = "点击右下角的「+」通过链接添加 3x-ui 面板"

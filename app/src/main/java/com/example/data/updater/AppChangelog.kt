@@ -24,6 +24,21 @@ data class ChangelogEntry(
 object AppChangelog {
     val history = listOf(
         ChangelogEntry(
+            version = "v1.2.12",
+            date = "Декабрь 2026",
+            releaseType = ReleaseType.BUG_FIX,
+            summary = "Исправлена верхняя панель при активном туннеле и доступных обновлениях",
+            categories = listOf(
+                ChangelogCategory(
+                    title = "Интерфейс",
+                    items = listOf(
+                        "На экране списка серверов статусы туннеля и обновлений вынесены в отдельную строку под заголовком",
+                        "Название приложения больше не сжимается и не переносится на несколько строк"
+                    )
+                )
+            )
+        ),
+        ChangelogEntry(
             version = "v1.2.10",
             date = "Декабрь 2026",
             releaseType = ReleaseType.IMPROVEMENT,

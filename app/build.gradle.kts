@@ -12,8 +12,8 @@ android {
     applicationId = "com.threex.manager"
     minSdk = 24
     targetSdk = 36
-    val vCode = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: 64
-    val vName = (project.findProperty("versionName") as? String) ?: "1.2.11"
+    val vCode = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: 65
+    val vName = (project.findProperty("versionName") as? String) ?: "1.2.12"
     versionCode = vCode
     versionName = vName
 
