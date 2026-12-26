@@ -17,6 +17,7 @@ import com.example.data.db.ServerEntity
 object ServerWebViewStore {
     private const val MAX_LIVE_WEBVIEWS = 4
 
+
     // Access-order map: the least recently used tab is evicted first.
     private val webViewMap = LinkedHashMap<Long, WebView>(16, 0.75f, true)
     private val desktopModeMap = mutableMapOf<Long, Boolean>()
@@ -473,19 +474,27 @@ object ServerWebViewStore {
                                 el.dispatchEvent(new Event('change', { bubbles: true }));
                             }
 
+                            function findKeyForm() {
+                                if (document.querySelector('.ant-layout-sider, .ant-layout-header')) return null;
+                                var keyEl = document.querySelector('input[name="apiKey"]:not([type="hidden"]), input[name="token"]:not([type="hidden"]), input[id="apiKey"]:not([type="hidden"]), input[id="token"]:not([type="hidden"])');
+                                if (!keyEl) return null;
+                                var form = keyEl.form || keyEl.closest('form');
+                                if (!form) return null;
+                                var btn = form.querySelector('button[type="submit"], button.login-btn');
+                                if (!btn) return null;
+                                return { keyEl: keyEl, btn: btn };
+                            }
+
                             function tryApiKeyInject() {
-                                var keyEl = document.querySelector('input[name="apiKey"], input[name="token"], input[id="apiKey"], input[id="token"], input[placeholder*="API"], input[placeholder*="token"], input[placeholder*="Key"], input[placeholder*="ключ"]');
-                                if (keyEl) {
-                                    fillVueInput(keyEl, targetKey);
-                                    setTimeout(function() {
-                                        var btn = document.querySelector('button[type="submit"], button.ant-btn-primary, button.login-btn');
-                                        if (btn && !btn.disabled) {
-                                            btn.click();
-                                        }
-                                    }, 250);
-                                    return true;
-                                }
-                                return false;
+                                var f = findKeyForm();
+                                if (!f) return false;
+                                fillVueInput(f.keyEl, targetKey);
+                                setTimeout(function() {
+                                    if (!f.btn.disabled) {
+                                        f.btn.click();
+                                    }
+                                }, 250);
+                                return true;
                             }
 
                             if (!tryApiKeyInject()) {
@@ -503,7 +512,7 @@ object ServerWebViewStore {
                 }
 
                 if (server.username.isNotBlank()) {
-                    // Always perform Web UI form auto-login when username & password are present
+                    // Fill the login form only; the panel's own forms must stay untouched.
                     val autoLoginScript = """
                         (function() {
                             var targetUser = '${server.username}';
@@ -522,24 +531,32 @@ object ServerWebViewStore {
                                 el.dispatchEvent(new Event('change', { bubbles: true }));
                             }
 
+                            function findLoginForm() {
+                                if (document.querySelector('.ant-layout-sider, .ant-layout-header')) return null;
+                                var userEl = document.querySelector('input#username, input[name="username"], input[autocomplete="username"]');
+                                if (!userEl) return null;
+                                var form = userEl.form || userEl.closest('form');
+                                if (!form) return null;
+                                var passEl = form.querySelector('input[type="password"]');
+                                if (!passEl) return null;
+                                var btn = form.querySelector('button[type="submit"], button.login-btn');
+                                if (!btn) return null;
+                                return { userEl: userEl, passEl: passEl, btn: btn };
+                            }
+
                             function tryInject() {
-                                var passEl = document.querySelector('input[type="password"]');
-                                if (!passEl) return false;
+                                var f = findLoginForm();
+                                if (!f) return false;
 
-                                var userEl = document.querySelector('input#username, input[name="username"], input[type="text"]:not([type="hidden"])');
-                                if (userEl && passEl) {
-                                    fillVueInput(userEl, targetUser);
-                                    fillVueInput(passEl, targetPass);
+                                fillVueInput(f.userEl, targetUser);
+                                fillVueInput(f.passEl, targetPass);
 
-                                    setTimeout(function() {
-                                        var btn = document.querySelector('button[type="submit"], button.ant-btn-primary, button.login-btn');
-                                        if (btn && !btn.disabled) {
-                                            btn.click();
-                                        }
-                                    }, 250);
-                                    return true;
-                                }
-                                return false;
+                                setTimeout(function() {
+                                    if (!f.btn.disabled) {
+                                        f.btn.click();
+                                    }
+                                }, 250);
+                                return true;
                             }
 
                             if (!tryInject()) {
@@ -555,7 +572,6 @@ object ServerWebViewStore {
                     """.trimIndent()
                     view?.evaluateJavascript(autoLoginScript, null)
                 }
-
                 // Ultra-fast instant suppression & auto-close of sponsor banners (Nexora, SANAEI, Спонсор, etc.)
                 if (autoCloseSponsorAdsEnabled) {
                     view?.evaluateJavascript(SPONSOR_BLOCK_SCRIPT, null)

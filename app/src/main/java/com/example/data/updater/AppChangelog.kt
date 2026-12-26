@@ -24,6 +24,21 @@ data class ChangelogEntry(
 object AppChangelog {
     val history = listOf(
         ChangelogEntry(
+            version = "v1.2.13",
+            date = "Декабрь 2026",
+            releaseType = ReleaseType.BUG_FIX,
+            summary = "Автозаполнение больше не трогает поля в настройках панели 3x-ui",
+            categories = listOf(
+                ChangelogCategory(
+                    title = "Интерфейс",
+                    items = listOf(
+                        "Логин и пароль подставляются только в форму входа, поля настроек панели (Telegram ID, токен бота и другие) остаются нетронутыми",
+                        "Кнопка входа нажимается только внутри формы входа"
+                    )
+                )
+            )
+        ),
+        ChangelogEntry(
             version = "v1.2.12",
             date = "Декабрь 2026",
             releaseType = ReleaseType.BUG_FIX,
