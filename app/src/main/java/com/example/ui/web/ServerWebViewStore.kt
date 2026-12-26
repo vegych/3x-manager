@@ -480,7 +480,7 @@ object ServerWebViewStore {
                                 if (!keyEl) return null;
                                 var form = keyEl.form || keyEl.closest('form');
                                 if (!form) return null;
-                                var btn = form.querySelector('button[type="submit"], button.login-btn');
+                                var btn = form.querySelector('button[type="submit"], button.login-btn, button.ant-btn-primary-login');
                                 if (!btn) return null;
                                 return { keyEl: keyEl, btn: btn };
                             }
@@ -535,11 +535,13 @@ object ServerWebViewStore {
                                 if (document.querySelector('.ant-layout-sider, .ant-layout-header')) return null;
                                 var userEl = document.querySelector('input#username, input[name="username"], input[autocomplete="username"]');
                                 if (!userEl) return null;
+                                var loginMarker = document.querySelector('.login-card, .login-app, .login-form, .login-btn');
+                                if (!loginMarker && userEl.getAttribute('autocomplete') !== 'username') return null;
                                 var form = userEl.form || userEl.closest('form');
                                 if (!form) return null;
                                 var passEl = form.querySelector('input[type="password"]');
                                 if (!passEl) return null;
-                                var btn = form.querySelector('button[type="submit"], button.login-btn');
+                                var btn = form.querySelector('button[type="submit"], button.login-btn, button.ant-btn-primary-login');
                                 if (!btn) return null;
                                 return { userEl: userEl, passEl: passEl, btn: btn };
                             }

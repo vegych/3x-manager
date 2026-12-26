@@ -24,6 +24,21 @@ data class ChangelogEntry(
 object AppChangelog {
     val history = listOf(
         ChangelogEntry(
+            version = "v1.2.14",
+            date = "Декабрь 2026",
+            releaseType = ReleaseType.BUG_FIX,
+            summary = "Автовход работает на старых версиях панели 3x-ui",
+            categories = listOf(
+                ChangelogCategory(
+                    title = "Интерфейс",
+                    items = listOf(
+                        "Кнопка входа на старых версиях панели 3x-ui определяется автоматически",
+                        "Поля настроек панели автозаполнение не затрагивает"
+                    )
+                )
+            )
+        ),
+        ChangelogEntry(
             version = "v1.2.13",
             date = "Декабрь 2026",
             releaseType = ReleaseType.BUG_FIX,
